@@ -1,9 +1,9 @@
 name: Ops deploy
 
-# Deploys the ops Worker (server/: anonymous game stats, "Delete my stats", live tuning, the ops page's API) to
+# Deploys the ops Worker (server/: anonymous game stats, "Delete my stats", live tuning, the admin page at /admin) to
 # Cloudflare, the same way as Getaway. Only on purpose: push the commit to deploy to the `deploy/ops` branch
 # (`git push origin HEAD:deploy/ops`), or Run workflow from the Actions tab. Needs the repository secrets
-# CLOUDFLARE_API_TOKEN ("Workers Scripts: Edit"), CLOUDFLARE_ACCOUNT_ID and ADMIN_KEY (the ops page's password, 16+ characters).
+# CLOUDFLARE_API_TOKEN ("Workers Scripts: Edit"), CLOUDFLARE_ACCOUNT_ID and ADMIN_KEY (the admin page's password, 16+ characters).
 on:
   push:
     branches: ['deploy/ops']
@@ -52,4 +52,4 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           ADMIN_KEY: ${{ secrets.ADMIN_KEY }}
         run: |
-          if [ -n "$ADMIN_KEY" ]; then printf '%s' "$ADMIN_KEY" | npx wrangler secret put ADMIN_KEY; else echo "No ADMIN_KEY secret: the ops page's API stays off."; fi
+          if [ -n "$ADMIN_KEY" ]; then printf '%s' "$ADMIN_KEY" | npx wrangler secret put ADMIN_KEY; else echo "No ADMIN_KEY secret: the admin page at /admin stays off."; fi

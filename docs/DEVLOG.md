@@ -13,6 +13,19 @@ One entry per task or session, **newest at the top**. Append; never rewrite hist
 **Next:** what's left or next up
 ```
 
+## 2026-12-12: Admin portal rebuilt inside the Cloudflare Worker (TootRapids way)
+**Phase:** launch · **PR:** admin-worker
+**What:**
+- Removed the GitHub Pages ops page (`ops/`) and its copy in `pages.yml`. Nothing about ops is on Pages now.
+- New admin page served by the Worker at `https://ishto-ops.keval-dhol08.workers.dev/admin` (`server/src/admin.html`), modelled on TootRapids' admin: key gate (kept for the browser session), rail with **Watch** (Overview, Bots & ratings, Matching, Fairness, filters for range and platform) and **Change** (Tuning, Advanced, History), a dock with the unpublished changes, a note, Check and Publish, and "Go back to this" in History. `/` redirects to `/admin`.
+- Stats are computed in the Durable Object (`stats()`), so the page never downloads raw games (Export still can).
+- `src/live-knobs.js`: every live-tunable number with its label, limits and note. The page builds its forms from it and the Worker rejects anything outside it.
+- `ops/aggregate.js` → `src/stats-aggregate.js`, `ops/demo.js` → `sim/demo-stats.js`.
+**Why:** Keval was disappointed with the Pages ops page: "check the toot-rapids repo how we did… a proper deployed on cloudflare only and configurable from there only… https://kevaldhol24.github.io/isto/ops/ this is not needed at all" (D-018).
+**How:** Fonts are imported into the Worker as Data modules (`[[rules]]` in `wrangler.toml`, which must sit after the top-level keys or TOML swallows `name`/`main`). Tested with `wrangler dev` and 965 demo games posted through `/games`: sign-in (wrong key shows an error), every view at 1400 and 390 wide, publish two changes, Check, History, Go back to v0. No console errors besides the expected 401.
+**Result / feedback:** `npm test` 18/18, `tsc --noEmit` clean.
+**Next:** Keval signs in at /admin with `ADMIN_KEY`.
+
 ## 2026-12-12: Every push to main publishes a downloadable APK
 **Phase:** P1 · **PR:** see below
 **What:** The Android workflow now creates a GitHub pre-release (`v<version>-preview.<build>`, debug APK + AAB) on every push to `main`, not only on tags or "Run workflow".

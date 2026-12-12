@@ -1,25 +1,34 @@
-import { Ops, ID_RE, KEY_RE, MAX_BATCH_BYTES, checkConfig } from './ops';
+import { Ops, ID_RE, KEY_RE, MAX_BATCH_BYTES } from './ops';
+import { KNOBS, ADVANCED_KEYS, checkLive, getPath } from '../../src/live-knobs.js';
+import { exportTuning } from '../../src/tuning.js';
+import ADMIN_PAGE from './admin.html';
+import YATRA from '../../game/fonts/yatra-one-latin-400-normal.woff2';
+import HIND_400 from '../../game/fonts/hind-vadodara-latin-400-normal.woff2';
+import HIND_600 from '../../game/fonts/hind-vadodara-latin-600-normal.woff2';
+import HIND_700 from '../../game/fonts/hind-vadodara-latin-700-normal.woff2';
 
 /**
- * Ishto's ops Worker (same pattern as Getaway's getaway-ops, D-015):
+ * Ishto's ops Worker, the same pattern as TootRapids' relay and Getaway's ops Worker (D-015, D-018):
  * - `POST /games`   anonymous game summaries from the game (game/stats.js);
  * - `POST /forget`  deletes one install's games (Settings → "Delete my stats");
  * - `GET  /config`  the published live tuning (cached a minute), merged over tuning.json by the game;
- * - `/admin/api/...` the ops page's API (ops/index.html on GitHub Pages), only with the `ADMIN_KEY` secret.
+ * - `/admin`        the admin page (server/src/admin.html, one self-contained page), and
+ *   `/admin/api/...` its API, only with the `x-admin-key` header = the `ADMIN_KEY` secret. Same-origin only.
  */
 export { Ops };
 
 interface Env {
   OPS: DurableObjectNamespace<Ops>;
-  /** The admin key (a Worker secret, set by the deploy workflow). Unset or short = the admin API is off. */
+  /** The admin key (a Worker secret, set by the deploy workflow). Unset or short = the admin page is off. */
   ADMIN_KEY?: string;
-  /** Comma-separated origins allowed to send games and to call the admin API. */
+  /** Comma-separated origins allowed to send games. */
   ORIGINS?: string;
 }
 
 /** The Android app's page origin (Capacitor): always allowed to send games. */
 const APP_ORIGINS = ['https://localhost', 'capacitor://localhost'];
 const DEV_ORIGIN = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
+const FONTS: Record<string, ArrayBuffer> = { 'yatra.woff2': YATRA, 'hind-400.woff2': HIND_400, 'hind-600.woff2': HIND_600, 'hind-700.woff2': HIND_700 };
 
 const allowedOrigins = (env: Env) => (env.ORIGINS ?? '').split(',').map((o) => o.trim()).filter(Boolean);
 const ops = (env: Env) => env.OPS.get(env.OPS.idFromName('ops'));
@@ -28,33 +37,13 @@ export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
     const origin = req.headers.get('Origin') ?? '';
-    // The dashboard lives on GitHub Pages (it shares ops/aggregate.js with the game repo); this Worker is its API.
-    if (url.pathname === '/admin' || url.pathname === '/admin/' || url.pathname === '/ops') return Response.redirect(DASHBOARD, 302);
-    if (url.pathname === '/') return statusPage(env);
+    if (url.pathname === '/') return Response.redirect(url.origin + '/admin', 302);
+    if (url.pathname === '/health') return new Response('Ishto ops: running\n');
     if (url.pathname === '/games' || url.pathname === '/forget' || url.pathname === '/config') return liveApi(req, env, url, origin);
-    if (url.pathname.startsWith('/admin/api/')) return adminApi(req, env, url, origin);
+    if (url.pathname === '/admin' || url.pathname.startsWith('/admin/')) return admin(req, env, url);
     return new Response('Not found\n', { status: 404 });
   },
 } satisfies ExportedHandler<Env>;
-
-const DASHBOARD = 'https://kevaldhol24.github.io/isto/ops/';
-
-/** A human-readable page at the Worker's address: it's running, live tuning in use, and where the dashboard is. */
-async function statusPage(env: Env): Promise<Response> {
-  let live = 'none (the game uses tuning.json)';
-  try {
-    const c = (await ops(env).config()) as { v?: number; at?: string; note?: string } | null;
-    if (c?.v) live = `v${c.v} from ${String(c.at).slice(0, 16).replace('T', ' ')} UTC${c.note ? ` (${c.note.replace(/[<>&"]/g, '')})` : ''}`;
-  } catch { live = 'unknown'; }
-  const adminOn = !!env.ADMIN_KEY && env.ADMIN_KEY.length >= 16;
-  const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Ishto ops server</title>
-<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#170a06;color:#f6ead6;font:16px/1.5 system-ui,sans-serif}main{max-width:520px;padding:28px}h1{color:#f3b53a;margin:0 0 6px}p{color:#d8c6b0}.ok{color:#6fdc95;font-weight:600}a.btn{display:inline-block;margin-top:14px;background:#f3b53a;color:#2a1406;padding:10px 18px;border-radius:10px;font-weight:700;text-decoration:none}code{background:#ffffff14;padding:1px 6px;border-radius:5px}</style></head>
-<body><main><h1>Ishto ops server</h1><p class="ok">● Running</p>
-<p>This address receives anonymous game stats from Ishto and serves live tuning. It has no pages of its own: the dashboard is on GitHub Pages and reads from here with your admin key.</p>
-<p>Live tuning in use: ${live}<br>Admin key set: ${adminOn ? 'yes' : 'no (add the ADMIN_KEY secret and redeploy)'}</p>
-<a class="btn" href="${DASHBOARD}">Open the ops dashboard</a></main></body></html>`;
-  return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
-}
 
 /** `/config` is read at every game start: kept a minute in this Worker instance, dropped on publish. */
 let configCache: { at: number; body: string } | null = null;
@@ -104,23 +93,38 @@ async function sameKey(a: string, b: string): Promise<boolean> {
   return d === 0;
 }
 
+/** The game's own values for everything the admin page can change (what a knob shows when nothing is published). */
+function builtIn(): Record<string, unknown> {
+  const t = exportTuning() as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  for (const k of KNOBS) out[k.path] = getPath(t, k.path);
+  for (const k of ADVANCED_KEYS) out[k] = t[k];
+  return out;
+}
+
 /**
- * The ops page's API, only with the `x-admin-key` header matching `ADMIN_KEY`. Five wrong keys from one address lock
- * it out for 15 minutes, doubling. CORS only for the listed origins (the ops page on GitHub Pages) and local dev.
+ * The admin page (`/admin`; the page itself holds nothing secret), its fonts, and its API (`/admin/api/...`, only with
+ * the `x-admin-key` header matching the `ADMIN_KEY` secret). Five wrong keys from one address lock it out for
+ * 15 minutes, doubling. Same-origin only: no CORS headers, so no other site's page can call it.
  */
-async function adminApi(req: Request, env: Env, url: URL, origin: string): Promise<Response> {
-  const allowed = allowedOrigins(env);
-  const originOk = !origin || allowed.includes(origin) || DEV_ORIGIN.test(origin);
-  const cors: Record<string, string> = originOk && origin ? {
-    'Access-Control-Allow-Origin': origin,
-    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'content-type, x-admin-key',
-    'Access-Control-Max-Age': '600',
-    Vary: 'Origin',
-  } : {};
-  const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, 'content-type': 'application/json', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
-  if (!originOk) return json({ error: 'forbidden' }, 403);
-  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+async function admin(req: Request, env: Env, url: URL): Promise<Response> {
+  const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
+  if (url.pathname === '/admin' || url.pathname === '/admin/') {
+    return new Response(ADMIN_PAGE, {
+      headers: {
+        'content-type': 'text/html; charset=utf-8',
+        'cache-control': 'no-store',
+        'x-robots-tag': 'noindex',
+        'x-frame-options': 'DENY',
+        'referrer-policy': 'no-referrer',
+        'content-security-policy': "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; frame-ancestors 'none'",
+      },
+    });
+  }
+  const font = url.pathname.startsWith('/admin/fonts/') ? FONTS[url.pathname.slice('/admin/fonts/'.length)] : undefined;
+  if (font) return new Response(font, { headers: { 'content-type': 'font/woff2', 'cache-control': 'public, max-age=31536000, immutable' } });
+  if (!url.pathname.startsWith('/admin/api/')) return new Response('Not found\n', { status: 404 });
+
   if (!env.ADMIN_KEY || env.ADMIN_KEY.length < 16) return json({ error: 'off' }, 503);
   const ip = req.headers.get('cf-connecting-ip') ?? 'unknown';
   const o = ops(env);
@@ -136,14 +140,14 @@ async function adminApi(req: Request, env: Env, url: URL, origin: string): Promi
   const n = (k: string, d: number) => { const v = Number(url.searchParams.get(k)); return Number.isFinite(v) && v > 0 ? v : d; };
 
   if (path === 'ping') return json({ ok: true });
-  if (path === 'summary' && req.method === 'GET') return json(await o.summary(n('days', 30)));
-  if (path === 'games' && req.method === 'GET') return json(await o.games(n('days', 3650), Number(url.searchParams.get('skip')) || 0, n('lim', 2000)));
+  if (path === 'stats' && req.method === 'GET') return json(await o.stats(n('days', 30), url.searchParams.get('p') ?? 'all'));
+  if (path === 'games' && req.method === 'GET') return json(await o.games(n('days', 3650), Number(url.searchParams.get('skip')) || 0, n('lim', 5000)));
   if (path === 'config' && req.method === 'GET') {
     const v = Number(url.searchParams.get('v'));
     if (v) return json({ config: await o.version(v) });
-    return json({ config: await o.config(), history: await o.history() });
+    return json({ config: await o.config(), history: await o.history(), knobs: KNOBS, advanced: ADVANCED_KEYS, builtIn: builtIn() });
   }
-  if (path === 'check' && req.method === 'POST') return json(checkConfig((await body()).values));
+  if (path === 'check' && req.method === 'POST') return json(checkLive((await body()).values));
   if (path === 'config' && req.method === 'POST') {
     const b = await body();
     const r = (await o.publish(b.values, String(b.note ?? ''))) as { v?: number; problems: string[] };
@@ -155,7 +159,7 @@ async function adminApi(req: Request, env: Env, url: URL, origin: string): Promi
     // Version 0 = back to the game's own tuning.json (an empty config).
     const old = v === 0 ? { values: {} } : await o.version(v);
     if (!old) return json({ error: 'not-found' }, 404);
-    const r = (await o.publish(old.values, v === 0 ? 'Back to tuning.json' : `Back to v${v}`)) as { v?: number; problems: string[] };
+    const r = (await o.publish(old.values, v === 0 ? 'Back to the built-in tuning' : `Back to v${v}`)) as { v?: number; problems: string[] };
     configCache = null;
     return json(r);
   }

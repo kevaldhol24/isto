@@ -42,7 +42,7 @@ export const TUNING = {
   stats: {
     enabled: true,                                          // players can still switch it off in Settings
     endpoint: 'https://ishto-ops.keval-dhol08.workers.dev', // the ishto-ops Cloudflare Worker
-    liveTuning: true,                                       // apply tuning published from the ops page
+    liveTuning: true,                                       // apply tuning published from the admin page
     appVersion: '1.0.0',                                    // bump with each release
   },
   pacing: {

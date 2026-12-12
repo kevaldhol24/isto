@@ -1,7 +1,8 @@
 # Ishto ops: anonymous game summaries (/games), "Delete my stats" (/forget), live tuning (/config)
-# and the admin API (/admin/api/...) used by the ops page (https://kevaldhol24.github.io/isto/ops/).
+# and the admin page (/admin) with its API (/admin/api/...).
 # Deployed by .github/workflows/ops-deploy.yml on a push to the `deploy/ops` branch (see server/README.md).
-# Same pattern as Getaway's getaway-ops Worker (D-015).
+# Same pattern as TootRapids' relay and Getaway's ops Worker (D-015, D-018).
+
 name = "ishto-ops"
 main = "src/index.ts"
 compatibility_date = "2025-09-01"
@@ -17,6 +18,12 @@ tag = "v1"
 new_sqlite_classes = ["Ops"]
 
 [vars]
-# Comma-separated origins allowed to send games and to use the admin API from the ops page.
+# Comma-separated origins allowed to send games (the web game on GitHub Pages).
 # The Android app (https://localhost) is always allowed to send games.
 ORIGINS = "https://kevaldhol24.github.io"
+
+# The admin page's fonts (the game's own Yatra One and Hind Vadodara, SIL OFL), served from /admin/fonts/.
+[[rules]]
+type = "Data"
+globs = ["**/*.woff2"]
+fallthrough = true

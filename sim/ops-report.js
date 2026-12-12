@@ -1,9 +1,9 @@
 // Print the ops numbers and tuning suggestions from an exported stats file.
-// Usage: node sim/ops-report.js games.json      (export from ops/index.html)
+// Usage: node sim/ops-report.js games.json      (Export on the /admin page)
 //        node sim/ops-report.js --demo          (made-up data, to see the format)
 import { readFileSync } from 'node:fs';
-import { normalize, aggregate, suggestions } from '../ops/aggregate.js';
-import { demoRecords } from '../ops/demo.js';
+import { normalize, aggregate, suggestions } from '../src/stats-aggregate.js';
+import { demoRecords } from './demo-stats.js';
 import { TUNING } from '../src/tuning.js';
 
 const arg = process.argv[2];
