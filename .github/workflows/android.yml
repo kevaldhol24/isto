@@ -165,7 +165,7 @@ jobs:
   smoke:
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 20
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -177,18 +177,16 @@ jobs:
           set -u
           adb install -r out/*-debug.apk
           adb logcat -c
-          adb shell am start -W -n com.kditlabs.ishto/.MainActivity
+          timeout 60 adb shell am start -n com.kditlabs.ishto/.MainActivity
           sleep 25
-          adb shell screencap -p /sdcard/smoke.png && adb pull /sdcard/smoke.png out/smoke.png || true
-          adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 && adb pull /sdcard/ui.xml out/ui.xml || true
-          adb logcat -d > out/logcat-full.txt || true
+          timeout 30 adb shell screencap -p /sdcard/smoke.png && timeout 30 adb pull /sdcard/smoke.png out/smoke.png || true
+          # (no uiautomator dump: it waits for the UI to go idle, and the home screen animates forever)
+          timeout 30 adb logcat -d > out/logcat-full.txt || true
           grep -E "Capacitor|chromium|AndroidRuntime" out/logcat-full.txt > out/logcat.txt || true
           echo "---- app log ----"; tail -80 out/logcat.txt
           fail=0
           if grep -qE "E Capacitor/Console|Uncaught|FATAL EXCEPTION" out/logcat.txt; then echo "::error::JavaScript error or crash at start-up (see above)"; fail=1; fi
-          if [ -f out/ui.xml ]; then
-            if grep -q "Play the computer" out/ui.xml; then echo "Home screen is showing: OK"; else echo "::warning::Home screen text not found in the UI dump"; fi
-          fi
+          if grep -q "\[ishto\] ready" out/logcat.txt; then echo "Game booted: OK"; else echo "::error::the game never logged '[ishto] ready'"; fail=1; fi
           adb shell pidof com.kditlabs.ishto > /dev/null || { echo "::error::app is not running"; fail=1; }
           exit $fail
           SH
@@ -214,5 +212,4 @@ jobs:
           name: smoke-test
           path: |
             out/smoke.png
-            out/ui.xml
             out/logcat.txt

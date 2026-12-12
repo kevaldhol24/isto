@@ -6,7 +6,7 @@ import { newProfile, recordGame, pickOpponent, isProvisional, botRating } from '
 import { TUNING, applyTuning } from '../src/tuning.js';
 import { B, COLORS, CHARACTERS, cellCenter, defsSVG, boardSVG, pieceSVG, shellSVG, avatarSVG, humanAvatarSVG, esc } from './art.js';
 import { sfx, unlockAudio, setSound, buzz } from './audio.js';
-import { TUNING_URLS, onBackButton } from './native.js';
+import { TUNING_URLS, onBackButton, isNative, platform } from './native.js';
 
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -993,5 +993,6 @@ onBackButton(() => {
   if (on && on !== 'home') { sfx.tap(); show('home'); return true; }
   return false;
 });
+if (isNative) console.info(`[ishto] ready on ${platform}`);  // the Android CI smoke test looks for this line
 window.__ishto = { get G() { return G; }, startGame, buildConfig, setup, settings, choose, doThrowInput, petals };
 try { screen.orientation?.lock?.('portrait').catch(() => {}); } catch {}

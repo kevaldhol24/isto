@@ -62,7 +62,7 @@ The first upload must be done by hand: Google's API can't create the first relea
 ## 5. App content (Policy › App content)
 Copy the answers from `store/listing.md` › *App content answers*: privacy policy URL, ads (none), app access (no login), content rating questionnaire, target audience (13+), data safety, and the "no" declarations (news, government, financial, health).
 
-**Data safety depends on stats:** while `stats.endpoint` in `tuning.json` is empty, nothing leaves the phone, so answer "no data collected". Before switching stats on for players, update the form as described in `store/listing.md` (B).
+**Data safety:** anonymous game stats are on by default, so the form says "collected, not shared, optional, analytics, deletable in the app". Exact answers in `store/listing.md`. Update the form before changing what stats send.
 
 ## 6. Store listing (Grow users › Store presence › Main store listing)
 Paste the name, short and full description from `store/listing.md`; upload `store/icon-512.png`, `store/feature-graphic.png` and the screenshots in `store/screenshots/`.
@@ -86,4 +86,4 @@ After 14 days, the Dashboard shows **Apply for production**. Answer the question
 2. Merge to `main`, then tag: `git tag v1.0.1 && git push origin v1.0.1`.
 3. CI builds the signed bundle (version code goes up by itself) and attaches it to a GitHub Release, and uploads it to Play if step 9 is set up.
 
-**Bot retuning does not need a release:** the app reads `tuning.json` from GitHub Pages at start-up (falls back to its bundled copy offline). Only code or art changes need a new build.
+**Bot retuning does not need a release:** the app reads `tuning.json` from GitHub Pages at start-up (falls back to its bundled copy offline), then the live config from the stats Worker. Only code or art changes need a new build.
