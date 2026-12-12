@@ -1,0 +1,25 @@
+{
+  "appId": "com.kditlabs.ishto",
+  "appName": "Ishto",
+  "webDir": "www",
+  "backgroundColor": "#1a0b0d",
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": false,
+    "webContentsDebuggingEnabled": false
+  },
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "native",
+      "initialViewportFitValueHint": "cover",
+      "style": "DARK"
+    },
+    "SplashScreen": {
+      "launchShowDuration": 600,
+      "launchAutoHide": true,
+      "launchFadeOutDuration": 200,
+      "backgroundColor": "#1a0b0d",
+      "showSpinner": false
+    }
+  }
+}

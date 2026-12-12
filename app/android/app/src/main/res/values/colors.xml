@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ishto_night">#1A0B0D</color>
+    <color name="ishto_maroon">#931B2D</color>
+    <color name="ishto_gold">#F6C445</color>
+    <color name="colorPrimary">#931B2D</color>
+    <color name="colorPrimaryDark">#1A0B0D</color>
+    <color name="colorAccent">#F6C445</color>
+</resources>

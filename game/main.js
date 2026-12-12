@@ -6,6 +6,7 @@ import { newProfile, recordGame, pickOpponent, isProvisional, botRating } from '
 import { TUNING, applyTuning } from '../src/tuning.js';
 import { B, COLORS, CHARACTERS, cellCenter, defsSVG, boardSVG, pieceSVG, shellSVG, avatarSVG, humanAvatarSVG, esc } from './art.js';
 import { sfx, unlockAudio, setSound, buzz } from './audio.js';
+import { TUNING_URLS, onBackButton } from './native.js';
 
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -44,7 +45,12 @@ const ratingHistory = () => [store.get('ratingStart', null) ?? profile.history[0
 
 /* ------------------------------------------------------------------ boot */
 $('defs').innerHTML = defsSVG();
-fetch('tuning.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).then((j) => { if (j) applyTuning(j); }).catch(() => {});
+// Live tuning: first URL that answers wins (the app tries GitHub Pages, then its bundled copy).
+(async () => {
+  for (const url of TUNING_URLS) {
+    try { const r = await fetch(url, { cache: 'no-cache' }); if (r.ok) { applyTuning(await r.json()); return; } } catch { /* offline: try next */ }
+  }
+})();
 
 /* ------------------------------------------------------------------ screens & sheets */
 function show(id) {
@@ -978,5 +984,14 @@ function renderHowto() {
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveGame(); });
 show('home');
 if (!store.get('seenHowto', false)) { store.set('seenHowto', true); setTimeout(() => openSheet('howto'), 600); }
+// Android back button (app only): close a sheet, pause a game, or step back to home.
+onBackButton(() => {
+  if (openSheetId === 'final') { $('homeBtn').click(); return true; }
+  if (openSheetId) { sfx.tap(); closeSheet(); return true; }
+  const on = document.querySelector('.screen.on')?.id;
+  if (on === 'play') { $('pauseBtn').click(); return true; }
+  if (on && on !== 'home') { sfx.tap(); show('home'); return true; }
+  return false;
+});
 window.__ishto = { get G() { return G; }, startGame, buildConfig, setup, settings, choose, doThrowInput, petals };
 try { screen.orientation?.lock?.('portrait').catch(() => {}); } catch {}
