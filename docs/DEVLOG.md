@@ -13,6 +13,56 @@ One entry per task or session, **newest at the top**. Append; never rewrite hist
 **Next:** what's left or next up
 ```
 
+## 2026-12-12: Chess.com-style rating replaces levels
+**Phase:** G1 · **PR:** game-look
+**What:**
+- The 1–100 "level" is gone. Players see an Elo-style rating on the bots' calibrated scale, starting at **1200**, marked provisional (`1163?`) for the first 10 games (D-013).
+- **Every game against the computer is rated**, on any difficulty. Each bot's rating shows next to its name in the game, and under each difficulty in setup (Easy ~1005, Medium ~1207, Hard ~1409, Expert ~1544).
+- Result sheet: old → new rating counting up, a green/red +/− chip, a rating chart and a note (provisional / best / opponent rating). Settings: rating, best, chart, "Reset my rating".
+- Step sizes calmer: K 80 → 32 (was 120 → 40), 3–4 player games no longer ×1.5 (`multiFactor`). All in `TUNING.adaptive`.
+**Why:** Keval asked how his level got to 36 after two games, then asked for a chess.com-style rating; picked "all bot games count".
+**How:** `botRating()` and `isProvisional()` in `src/adaptive.js`; each bot's rating is stored in the game config. Old saved profiles carry over (same scale). Gotcha: a class called `.spark` already existed for home sparkles, so the chart is `.rchart`.
+**Result / feedback:** `node sim/adaptive-sim.js` (40 players × 60 games each) still settles at 52.8–61.1% wins (table in BOT.md). Screenshots of setup, play, result and settings at 390×844. `npm test` 15/15.
+**Next:** Keval's choices on timeout behaviour and pawn style.
+
+## 2026-12-12: G1 feedback round 2: portrait only, route arrows, softer crosses
+**Phase:** G1 · **PR:** game-look
+**What:**
+- Landscape layout removed (D-012). Every screen uses the phone-shaped portrait column, centred on wide screens (top bar now matches the board width). A phone turned sideways shows a "Turn your phone upright to play" card; the manifest asks for portrait and the game tries `screen.orientation.lock` where allowed (installed app / fullscreen).
+- Route chevrons moved off the grid lines: each now sits inside its square, 30% of the way towards the next square.
+- Safe-square crosses drawn at 72% opacity.
+**Why:** Keval: "remove landscape, we only do vertical"; arrows overlapped the grid lines; crosses slightly too strong.
+**Result / feedback:** Screenshots at 390×844, 1440×900 and 844×390 (rotate card). No console errors.
+**Next:** Keval's choice on timeout behaviour and pawn style.
+
+## 2026-12-12: G1 feedback round 1: tap the piece, Ludo layout, turn timer, landscape
+**Phase:** G1 · **PR:** game-look
+**What:**
+- Moving: you tap the piece (or anywhere on its square), never the destination. Destination ring and route are previews only (hover on desktop, press-and-hold or keyboard focus elsewhere). Keys 1–4 still work (D-010).
+- Players sit around the board like Ludo: top row above the board (left seat, top seat), bottom row below (you, right seat). In 2-player games you are bottom-left and the opponent top-right. The old header strip is gone.
+- Turn timer: a ring round the active human player's avatar drains over `TUNING.pacing.turnSeconds` (15), turns orange near the end and pulses red at zero. `TUNING.pacing.onTimeout`: `'nudge'` (default: buzz, chime, reminder; nothing is played for you) or `'auto'` (throws or makes the heuristic move for you) (D-011).
+- Landscape (rotated phone, tablet, desktop): players in a left column, board in the middle, tray on the right. Responsive CSS moved to the end of `styles.css` so it wins over base rules.
+- In-game rules legend removed; How to play stays in the menu. First-time coach tips stay.
+- "1 square" plural fixed.
+**Why:** Keval: tapping both piece and destination was confusing and moved the wrong piece when two pieces could reach the same square; wants a Ludo-style vertical mobile layout with a timer border; landscape support; no rules on the play screen.
+**How:** `optionFor(e)` maps a click to the piece's option or to the square under the pointer (`cellAt`). Timer uses rAF and only counts down while not paused, no sheet open and the tab visible.
+**Result / feedback:** Headless Chromium at 390×844, 360×740, 844×390, 740×360, 1024×768 and 1440×900: full games with taps on pieces, no console errors. Timer checked in both modes with a 2 s override. `npm test` 15/15.
+**Next:** Keval to pick timeout behaviour (nudge vs auto-play) and the pawn style.
+
+## 2026-12-12: The game look (G1): polished web game on GitHub Pages
+**Phase:** G1 · **PR:** game-look (stacked on bot-foundation)
+**What:**
+- `index.html` + `game/` (main, art, audio, styles): home with a 3D board hero, new-game setup (vs computer with 1–3 characters, or pass and play for 2–4), the play screen, results with level change and petals, how-to cards, settings, pause, save and resume.
+- Art all in SVG code: Kutch-embroidered board (chain-stitch grid, mirrors, stitched crosses, lotus home medallion, route chevrons), Sankheda lacquered pieces, cowries with real mouth/back faces, brass thali tray, four character medallions (D-009).
+- Motion: shells thrown in arcs with flips and bounces, landing on their real faces, counted shells ringed; pieces hop square by square; captures fly back with a spin and a board shake; sparkles at home; "Throw again" banners; bots' speech bubbles.
+- Sound synthesised in Web Audio (shell rattle and clicks, wooden hops, capture knock, temple bell, win run) + vibration.
+- Tap a glowing piece or its destination ring (red = capture, star = home); hover shows the route. Keys: Space throws, 1–4 picks.
+- `src/tuning.js` + `tuning.json`: every tunable number overridable at load time (D-008). Test added.
+**Why:** Keval: deploy on GitHub Pages; make the engine tunable after launch; "unleash yourself… a polished UI… take care of minute details".
+**How:** No build: ES modules straight from `src/` (D-007). Pieces are DOM buttons positioned in board units (`--u`) and animated with the Web Animations API; the turn loop is one async function with a game token so restarts can't leak old loops.
+**Result / feedback:** Tested in headless Chromium at 360×740, 390×844 and 1440×900: no console errors through full games (vs computer and 4-player pass and play), win screen, settings, how-to. Fixed during testing: tip card covering the tray, shells overlapping, wide-screen CSS order, lock chip covering pieces. `npm test` 15/15.
+**Next:** Keval's phone playtest and feedback.
+
 ---
 
 ## 2026-12-12: Bot foundation: engine, simulation, tuned bots, skill and matching

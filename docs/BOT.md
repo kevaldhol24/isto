@@ -88,13 +88,22 @@ Simulated players, 40 each, 60 games each (`sim/adaptive-sim.js`):
 
 | Player | First 10 games | Games 11–60 | Longest losing run |
 |---|---|---|---|
-| beginner (level 30) | 45% | 53.6% | 7 |
-| casual (level 55) | 59% | 55.8% | 7 |
-| good (level 75) | 71% | 58.8% | 6 |
-| expert (level 95) | 75% | 60.5% | 6 |
-| learner (30 → 80 over 40 games) | 51% | 66.0% | 5 |
+| beginner (level 30) | 42% | 52.8% | 7 |
+| casual (level 55) | 60% | 55.5% | 5 |
+| good (level 75) | 73% | 59.7% | 6 |
+| expert (level 95) | 79% | 61.1% | 6 |
+| learner (30 → 80 over 40 games) | 48% | 65.6% | 6 |
+
+(Re-run 2026-12-12 after the rating change: start 1200, step size kStart 80 → kMin 32.)
 
 Every kind settles near the target. The exception is very strong players: they hit the **ceiling** because the best bot is only about 45 rating above the greedy one. Raising the ceiling is B3 in the roadmap.
+
+## 5b. The player's rating (chess.com style, D-013)
+- The player sees an Elo-style **rating**, on the same scale as the bots' calibrated ratings. Everyone starts at **1200** (`TUNING.adaptive.startRating`).
+- **Every game against the computer is rated**, on any difficulty. Each bot carries its rating (`botRating(skill, personality)` in `src/adaptive.js`), shown next to its name. Approximate fixed-difficulty ratings (balanced personality): Easy ~1005, Medium ~1207, Hard ~1409, Expert ~1544. Weakest possible bot ~870.
+- Update: `K × (result − expected)`, expected from Bradley-Terry for 3–4 players (vs the bots' average rating). K starts at 80 and drops 5 a game to 32 (about ±16 a game once settled). The first 10 games are **provisional** (shown as `1163?`).
+- Adaptive mode still picks the bot from this same rating, so nothing changed in matching except the start point and step sizes.
+- Because Ishto has far more luck than chess, ratings sit in a narrow band (~850–1550) and swing more game to game.
 
 ## 6. Known limits and next steps
 - The ceiling (above). Ideas: tune the search bot's leaf weights (one generation took 13 minutes on 4 cores and found nothing better; see `sim/results/tune-search-2p.log`), go deeper with pruning, endgame tables for the race home.

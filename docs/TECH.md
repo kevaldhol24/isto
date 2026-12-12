@@ -1,6 +1,6 @@
 # Tech: code map, commands, tests
 
-Plain JavaScript (ES modules), **no dependencies**, Node 20+. The same files run in Node (simulation) and in a browser (the game). See D-001.
+Plain JavaScript (ES modules), **no dependencies, no build step**, Node 20+. The same files run in Node (simulation) and in the browser (the game). See D-001 and D-007.
 
 ## Code map
 | File | What |
@@ -20,8 +20,32 @@ Plain JavaScript (ES modules), **no dependencies**, Node 20+. The same files run
 | `sim/calibrate.js` | Measures every skill level, writes `src/calibration.js` and `sim/results/calibration.json`. |
 | `sim/adaptive-sim.js` | Simulated players vs `pickOpponent` to check the matching keeps games close. |
 | `sim/results/` | Logs of the runs quoted in the docs. |
-| `prototype/index.html` | The first playable page (single file, own copy of the rules and the old bot). Not yet wired to `src/`. |
+| `index.html` | The game's single page (GitHub Pages serves the repo root). |
+| `game/main.js` | Game UI: screens, turn loop, input, animations, saving, adaptive hookup. Uses `src/` for all rules and bots. |
+| `game/art.js` | All artwork as SVG in code: embroidered board, Sankheda pieces, cowries, character medallions. Board geometry (`B`, `cellCenter`). |
+| `game/audio.js` | Sounds synthesised with Web Audio (no files) + vibration. |
+| `game/styles.css` | All styling. Mobile portrait first; wide screens get board left, tray right. |
+| `src/tuning.js` | Every retunable number + `applyTuning(json)` / `exportTuning()`. |
+| `tuning.json` | Live tuning the game fetches at start-up (see "Retuning after launch"). |
+| `manifest.webmanifest`, `game/icon.svg`, `.nojekyll` | Installable web app bits; `.nojekyll` makes Pages serve files as-is. |
+| `prototype/index.html` | The first playable page (old bot, old rules copy). Kept for reference only. |
 | `test/` | `node:test` tests. |
+
+## Running the game locally
+ES modules need a web server (not `file://`):
+```
+python3 -m http.server 8000   # then open http://localhost:8000/
+```
+Debug handle in the console: `__ishto` (current game, setup, settings).
+
+## Deploy (GitHub Pages)
+Pages serves the repo root of `main`. Merge to `main` and the game is live at `https://kevaldhol24.github.io/isto/`. No build. `.nojekyll` stops Jekyll from hiding files.
+
+## Retuning after launch
+The game loads `tuning.json` at start-up and merges it over the defaults in `src/tuning.js` (`applyTuning`). You can change the bot weights, personalities, skill curve, difficulty presets, adaptive targets, pacing, default rules or the calibration table **without touching code**: edit `tuning.json`, push to `main`, and players get it on their next visit. Keys you leave out keep their defaults; malformed weights are ignored.
+- Regenerate the full file from code: `node sim/export-tuning.js`.
+- After changing weights or the skill curve, re-run `node sim/calibrate.js` and then `export-tuning` so the calibration in the file matches the bots.
+- Game results are kept on the player's device (`localStorage` key `ishto.stats`, last 100 games) for a future analytics hookup. Nothing is sent anywhere yet.
 
 ## Commands
 ```

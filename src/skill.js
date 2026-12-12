@@ -13,6 +13,7 @@ import { scoreMoves, searchBot } from './bots.js';
 import { FEATURES } from './eval.js';
 import { WEIGHTS } from './weights.js';
 import { CALIBRATION } from './calibration.js';
+import { TUNING } from './tuning.js';
 
 const F = Object.fromEntries(FEATURES.map((f, i) => [f, i]));
 
@@ -40,12 +41,13 @@ export function personalityWeights(name = 'balanced', base = WEIGHTS.tuned) {
 
 /** Knob settings for a skill value. Exported so docs/tests can show them. */
 export function skillParams(skill) {
+  const T = TUNING.skill, top = T.heuristicTop;
   const s = Math.max(0, Math.min(100, skill));
-  const g = Math.min(s, 80) / 80;                 // 0..1 over the heuristic range
+  const g = Math.min(s, top) / top;                // 0..1 over the heuristic range
   return {
-    temperature: s >= 80 ? 0 : 0.25 + 30 * (1 - g) ** 2,   // in "squares of progress"
-    randomPick: s >= 80 ? 0 : 0.6 * (1 - g) ** 2,          // chance to ignore scores entirely
-    searchShare: s <= 80 ? 0 : (s - 80) / 20,              // chance a decision uses search
+    temperature: s >= top ? 0 : T.tempBase + T.tempScale * (1 - g) ** 2, // in "squares of progress"
+    randomPick: s >= top ? 0 : T.randomPickMax * (1 - g) ** 2,          // chance to ignore scores entirely
+    searchShare: s <= top ? 0 : (s - top) / (100 - top),                // chance a decision uses search
   };
 }
 
@@ -73,7 +75,7 @@ export function skillBot({ skill = 50, level, personality = 'balanced' } = {}) {
   const w = personalityWeights(personality);
   const lvl = level ?? skillToLevel(skill);
   const prm = skillParams(lvl);
-  const expert = prm.searchShare ? searchBot({ depth: 2, weights: w, oppWeights: WEIGHTS.tuned, name: 'expert' }) : null;
+  const expert = prm.searchShare ? searchBot({ depth: TUNING.skill.searchDepth, weights: w, oppWeights: WEIGHTS.tuned, name: 'expert' }) : null;
   return {
     name: `skill:${level != null ? 'L' + level : skill}:${personality}`,
     skill, level: lvl, personality, params: prm,

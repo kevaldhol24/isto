@@ -5,7 +5,9 @@ Work top to bottom. Tick boxes as you go and keep **Current status** up to date.
 ## Current status (12 Dec 2026)
 - Browser prototype played by Keval: "good game, I liked it" (`prototype/index.html`, own rules copy and the old bot).
 - **B1 (bot foundation) done:** rules engine, simulation harness, tuned heuristic, expectimax expert, skill knob, personalities, calibration, adaptive matching. Numbers in `docs/BOT.md`.
-- **Next:** put the new engine and skill bot into the prototype so Keval can feel the levels (B2).
+- **G1 (game look) in review:** full polished web game on GitHub Pages using the real engine and bots: home, setup, play, results, how-to, settings, characters, animations, sound. Retunable through `tuning.json`.
+- **G1 feedback round 1 done:** tap-the-piece moves, Ludo-style seats round the board with a turn timer ring, rules removed from play. Round 2: portrait only (D-012), route arrows off the grid lines, softer crosses. Chess.com-style rating replaces levels (D-013).
+- **Next:** Keval picks timeout behaviour and pawn style; more phone playtesting.
 
 ## B1: Bot foundation
 - [x] Rules engine with tests, deterministic, ~25k games/s
@@ -15,12 +17,15 @@ Work top to bottom. Tick boxes as you go and keep **Current status** up to date.
 - [x] Skill knob 0–100, spread evenly in rating; personalities: balanced, camper, runner, hunter
 - [x] Adaptive matching (hidden rating, 55% target) checked with simulated players
 
-## B2: Feel it in play (next)
-- [ ] Wire `src/` into the prototype page (engine + `skillBot`), replacing its own copy of the rules
-- [ ] Difficulty picker (Easy / Medium / Hard / Expert + slider) and an "Adaptive" mode using `src/adaptive.js` with the profile in localStorage
-- [ ] Show the bot's personality in the UI (name + one-line style)
-- [ ] Keval playtests each level: does Easy feel human or dumb? Does Expert feel unfair?
+## B2 / G1: Feel it in play
+- [x] Game uses `src/` directly (engine + `skillBot`); prototype kept only for reference
+- [x] Difficulty picker (Adaptive / Easy / Medium / Hard / Expert); adaptive profile in localStorage
+- [x] Bot personalities as characters with names, roles and short lines
+- [x] Polished look, animations, sound, haptics, tips, save and resume, pass and play
+- [x] Everything retunable from `tuning.json` (D-008)
+- [ ] Keval playtests each level on his phone: does Easy feel human or dumb? Does Expert feel unfair?
 - [ ] Confirm house rules with Keval (D-002), especially locked pawns circling
+- [ ] Hook `ishto.stats` up to real analytics when we choose a service (needs a privacy note)
 
 ## B3: Stronger top end
 - [ ] The best bot is only ~45 rating above the greedy one: dice luck caps how much skill can show. Try: tuned leaf weights for the search bot, depth 3 with move ordering, endgame tables for the race to home
