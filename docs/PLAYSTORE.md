@@ -86,4 +86,4 @@ After 14 days, the Dashboard shows **Apply for production**. Answer the question
 2. Merge to `main`, then tag: `git tag v1.0.1 && git push origin v1.0.1`.
 3. CI builds the signed bundle (version code goes up by itself) and attaches it to a GitHub Release, and uploads it to Play if step 9 is set up.
 
-**Bot retuning does not need a release:** the app reads `tuning.json` from GitHub Pages at start-up (falls back to its bundled copy offline), then the live config from the stats Worker. Only code or art changes need a new build.
+**Bot retuning does not need a release:** the app reads the live config from the stats Worker at start-up (on top of its bundled `tuning.json`), so retuning is a config change, not a new build. Only code or art changes need a new build.

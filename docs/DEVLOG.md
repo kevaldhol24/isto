@@ -17,7 +17,7 @@ One entry per task or session, **newest at the top**. Append; never rewrite hist
 **Phase:** P1 (publish) · **PR:** #3 (claude/project-thread-j28cbu)
 **What:**
 - `app/`: Capacitor 9 Android project (target/compile SDK 37, min 26), app ID `com.kditlabs.ishto`. `app/build-web.js` copies the game into the app; no game fork (D-014).
-- `game/native.js`: Android back button (close sheet → pause game → home → background), `platform`, live `tuning.json` from GitHub Pages with the bundled copy as fallback. No-op on the web.
+- `game/native.js`: Android back button (close sheet → pause game → home → background), `platform`, `isNative`. No-op on the web. Live tuning in the app comes from the stats Worker's `/config` (stats PR), not from Pages: the emulator smoke test showed Pages blocks the app's cross-origin fetch.
 - Fonts self-hosted in `game/fonts/` (Yatra One, Hind Vadodara; OFL; latin + latin-ext), Google Fonts link removed from `index.html`.
 - New icon (cowrie on Kutch maroon with a stitched ring): adaptive + themed (monochrome) launcher icons, Play 512 icon, PWA PNG and maskable icons, all rendered from `app/brand/icon-parts.cjs`. Android 12+ splash on the night colour.
 - `.github/workflows/android.yml`: tests → debug APK + release AAB (signed when the `ISHTO_*` secrets exist), APK content check (`aapt2 dump badging`), emulator smoke test (fails on JS errors at start-up), GitHub Release on `v*` tags, optional upload to a Play track with a service account.

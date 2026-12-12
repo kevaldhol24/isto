@@ -28,7 +28,7 @@ Plain JavaScript (ES modules), **no dependencies, no build step** for the game (
 | `src/tuning.js` | Every retunable number + `applyTuning(json)` / `exportTuning()`. |
 | `tuning.json` | Live tuning the game fetches at start-up (see "Retuning after launch"). |
 | `manifest.webmanifest`, `game/icon.svg`, `.nojekyll` | Installable web app bits; `.nojekyll` makes Pages serve files as-is. |
-| `game/native.js` | Android app glue (back button, platform, live tuning URL). No-op in browsers. |
+| `game/native.js` | Android app glue (back button, platform). No-op in browsers. |
 | `game/fonts/` | Self-hosted Yatra One + Hind Vadodara (OFL), used by web and app. |
 | `game/icons/` | PWA / touch icons (rendered by `app/brand/make-icons.cjs`). |
 | `app/` | Android app (Capacitor). See `docs/ANDROID.md`. |

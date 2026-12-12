@@ -6,7 +6,7 @@ import { newProfile, recordGame, pickOpponent, isProvisional, botRating } from '
 import { TUNING, applyTuning } from '../src/tuning.js';
 import { B, COLORS, CHARACTERS, cellCenter, defsSVG, boardSVG, pieceSVG, shellSVG, avatarSVG, humanAvatarSVG, esc } from './art.js';
 import { sfx, unlockAudio, setSound, buzz } from './audio.js';
-import { TUNING_URLS, onBackButton, isNative, platform } from './native.js';
+import { onBackButton, isNative, platform } from './native.js';
 
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -45,12 +45,7 @@ const ratingHistory = () => [store.get('ratingStart', null) ?? profile.history[0
 
 /* ------------------------------------------------------------------ boot */
 $('defs').innerHTML = defsSVG();
-// Live tuning: first URL that answers wins (the app tries GitHub Pages, then its bundled copy).
-(async () => {
-  for (const url of TUNING_URLS) {
-    try { const r = await fetch(url, { cache: 'no-cache' }); if (r.ok) { applyTuning(await r.json()); return; } } catch { /* offline: try next */ }
-  }
-})();
+fetch('tuning.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).then((j) => { if (j) applyTuning(j); }).catch(() => {});
 
 /* ------------------------------------------------------------------ screens & sheets */
 function show(id) {
