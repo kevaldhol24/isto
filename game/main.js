@@ -2,7 +2,7 @@
 import { newGame, legalMoves, movePawn, hasWon, extraThrow, PATHS, POS_OF, SAFE, HOME, LAST_OUTER, PAWNS, SEATS_FOR, THROWS, throwOdds } from '../src/engine.js';
 import { makeBot } from '../src/registry.js';
 import { PERSONALITIES, skillRating } from '../src/skill.js';
-import { newProfile, recordGame, pickOpponent } from '../src/adaptive.js';
+import { newProfile, recordGame, pickOpponent, isProvisional, botRating } from '../src/adaptive.js';
 import { TUNING, applyTuning } from '../src/tuning.js';
 import { B, COLORS, CHARACTERS, cellCenter, defsSVG, boardSVG, pieceSVG, shellSVG, avatarSVG, humanAvatarSVG, esc } from './art.js';
 import { sfx, unlockAudio, setSound, buzz } from './audio.js';
@@ -27,10 +27,20 @@ const setup = Object.assign({ mode: 'bot', opp: 1, diff: 'adaptive', color: 0, c
 const saveSetup = () => store.set('setup', setup);
 setSound(settings.sound);
 const haptic = (ms) => settings.haptic && buzz(ms);
-const levelOf = (rating) => {
-  const t = skillRating(0), u = skillRating(100);
-  return Math.max(1, Math.round(((rating - t) / (u - t)) * 100));
-};
+// Chess.com-style rating (D-013). Same scale as the bots' calibrated ratings.
+if (profile.best == null) { profile.best = profile.rating; }
+const ratingTxt = (p = profile) => `${p.rating}${isProvisional(p) ? '?' : ''}`;
+/** Little line chart of the last ratings. */
+function sparkSVG(hist, w = 220, h = 44) {
+  const pts = hist.slice(-30);
+  if (pts.length < 2) return '';
+  const lo = Math.min(...pts) - 10, hi = Math.max(...pts) + 10;
+  const xy = pts.map((r, i) => [(i / (pts.length - 1)) * (w - 8) + 4, h - 4 - ((r - lo) / (hi - lo)) * (h - 8)]);
+  const d = xy.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join('');
+  const [lx, ly] = xy[xy.length - 1];
+  return `<svg class="rchart" viewBox="0 0 ${w} ${h}" aria-hidden="true"><path d="${d}L${lx} ${h}L4 ${h}Z" fill="url(#sparkFill)" opacity=".5"/><path d="${d}" fill="none" stroke="#7ee0d6" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${lx}" cy="${ly}" r="3.5" fill="#fff3cf"/><defs><linearGradient id="sparkFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14a3a0"/><stop offset="1" stop-color="#14a3a0" stop-opacity="0"/></linearGradient></defs></svg>`;
+}
+const ratingHistory = () => [store.get('ratingStart', null) ?? profile.history[0]?.rating, ...profile.history.map((h) => h.rating)].filter((x) => x != null);
 
 /* ------------------------------------------------------------------ boot */
 $('defs').innerHTML = defsSVG();
@@ -89,7 +99,7 @@ function renderHome() {
   $('playBtn').classList.toggle('primary', !save);
   if (profile.games > 0) {
     $('levelChip').hidden = false;
-    $('levelChip').innerHTML = `Your level <b>${levelOf(profile.rating)}</b> · ${profile.games} game${profile.games === 1 ? '' : 's'} · ${profile.wins} won`;
+    $('levelChip').innerHTML = `Rating <b>${ratingTxt()}</b> · ${profile.games} game${profile.games === 1 ? '' : 's'} · ${profile.wins} won`;
   } else $('levelChip').hidden = true;
 }
 function heroArt() {
@@ -145,7 +155,7 @@ function renderSetup() {
   };
   $('diffs').innerHTML = DIFFS.map((d) => `<button class="diff ${d.id === 'adaptive' ? 'adaptive' : ''}" role="radio" aria-checked="${setup.diff === d.id}" data-d="${d.id}">
     ${d.id === 'adaptive' ? '<svg viewBox="0 0 24 24" width="20" height="20"><path d="M3 17l6-6 4 4 8-8M15 7h6v6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>' : `<span class="pips">${[1, 2, 3, 4].map((k) => `<i class="${k <= d.pips ? 'on' : ''}"></i>`).join('')}</span>`}
-    <span>${d.label}${d.id === 'adaptive' && profile.games ? ` · level ${levelOf(profile.rating)}` : ''}</span></button>`).join('');
+    <span>${d.label}<small class="rt">${d.id === 'adaptive' ? `matched to ${ratingTxt()}` : `about ${botRating(TUNING.skill.presets[d.id], 'balanced')}`}</small></span></button>`).join('');
   for (const b of $('diffs').querySelectorAll('.diff')) b.onclick = () => { sfx.tap(); setup.diff = b.dataset.d; saveSetup(); renderSetup(); };
   $('diffHint').textContent = DIFFS.find((d) => d.id === setup.diff).hint;
   $('mySwatch').innerHTML = COLORS.map((c, i) => `<button class="swatch" role="radio" aria-checked="${setup.color === i}" aria-label="${c.name}" data-c="${i}">${pieceSVG(i)}</button>`).join('');
@@ -179,14 +189,14 @@ function buildConfig() {
     const players = [{ kind: 'human', name: 'You', color: setup.color }];
     setup.chars.slice(0, setup.opp).forEach((ch, i) => {
       let skill = TUNING.skill.presets[setup.diff];
-      let personality = ch;
+      let personality = ch, rating = botRating(skill, ch);
       if (setup.diff === 'adaptive') {
         const o = pickOpponent(profile, { personality: ch, rng: rand });
-        skill = o.skill;
+        skill = o.skill; rating = o.rating;
         adaptive = adaptive || { ratings: [] };
         adaptive.ratings.push(o.rating);
       }
-      players.push({ kind: 'bot', name: CHARACTERS[ch].name, character: ch, personality, skill, color: others[i] });
+      players.push({ kind: 'bot', name: CHARACTERS[ch].name, character: ch, personality, skill, rating, color: others[i] });
     });
     return { mode: 'bot', diff: setup.diff, n, seats: SEATS_FOR[n], players, rules, adaptive };
   }
@@ -381,7 +391,7 @@ function renderPlayers() {
     const av = p.kind === 'bot' ? avatarSVG(p.character, p.color) : humanAvatarSVG(p.color, p.name);
     rows[row][side] = `<div class="pl ${p.kind} ${side}" id="pl${i}" style="--c:${c}">
       <div class="av">${av}</div>
-      <div class="meta"><span class="nm">${esc(p.name)}</span><span class="pips" id="pp${i}"></span></div>
+      <div class="meta"><span class="nm">${esc(p.name)}${G.cfg.mode === 'bot' ? `<small class="rt">${p.kind === 'bot' ? (p.rating ?? botRating(p.skill, p.personality)) : ratingTxt()}</small>` : ''}</span><span class="pips" id="pp${i}"></span></div>
       <div class="bubble" id="bb${i}"></div></div>`;
   });
   const fill = (r) => (r.left || '<div class="pl empty left"></div>') + (r.right || '<div class="pl empty right"></div>');
@@ -840,18 +850,17 @@ function finish() {
   const youWon = G.cfg.mode === 'bot' ? w === 0 : true;
   let levelHtml = '';
   if (G.cfg.mode === 'bot') {
-    const before = profile.rating;
-    if (G.cfg.adaptive) {
-      const botRating = G.cfg.adaptive.ratings.reduce((a, b) => a + b, 0) / G.cfg.adaptive.ratings.length;
-      recordGame(profile, { botRating, won: w === 0, players: s.n });
-    } else {
-      profile.games++; if (w === 0) profile.wins++;
-    }
+    // Every game against the computer is rated (D-013).
+    const before = profile.rating, wasProv = isProvisional(profile);
+    if (!profile.history.length) store.set('ratingStart', before);
+    const bots = G.cfg.players.filter((p) => p.kind === 'bot');
+    const opp = bots.reduce((a, p) => a + (p.rating ?? botRating(p.skill, p.personality)), 0) / bots.length;
+    recordGame(profile, { botRating: opp, won: w === 0, players: s.n });
     saveProfile();
-    if (G.cfg.adaptive) {
-      const a = levelOf(before), b = levelOf(profile.rating);
-      levelHtml = `<div class="lv">Your level <b>${b}</b> <span>${b > a ? '▲ ' + (b - a) : b < a ? '▼ ' + (a - b) : 'steady'}</span></div><div class="bar2"><i style="width:${Math.min(100, levelOf(before))}%" id="lvBar"></i></div>`;
-    }
+    const d = profile.rating - before;
+    levelHtml = `<div class="lv"><span class="from">${before}</span><span class="arr">→</span><b id="rtNow" data-from="${before}" data-to="${profile.rating}">${before}</b><span class="delta ${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${d > 0 ? '+' : d < 0 ? '−' : '±'}${Math.abs(d)}</span></div>
+      ${sparkSVG(ratingHistory())}
+      <p class="rnote">${isProvisional(profile) ? `Provisional rating: settles after ${TUNING.adaptive.provisionalGames} games` : wasProv ? 'Your rating is now established' : `Best ${profile.best}`} · vs ${bots.length > 1 ? 'average ' : ''}${Math.round(opp)}</p>`;
   }
   const stats = store.get('stats', []);
   stats.push({ t: Date.now(), mode: G.cfg.mode, diff: G.cfg.diff, n: s.n, winner: W.kind === 'human' ? 'human' : W.character, throws: s.throws, caps: G.stats.caps, rating: profile.rating });
@@ -870,8 +879,12 @@ function finish() {
     openSheet('final');
     if (youWon) { sfx.win(); petals(); } else sfx.lose();
     if (W.kind === 'bot') say(w, 'win');
-    const bar = $('lvBar');
-    if (bar) requestAnimationFrame(() => { bar.style.width = Math.min(100, levelOf(profile.rating)) + '%'; });
+    const rt = $('rtNow');
+    if (rt) {
+      const a = +rt.dataset.from, b = +rt.dataset.to, t0 = performance.now(), dur = reduced ? 1 : 1100;
+      const step = (now) => { const k = Math.min(1, (now - t0) / dur), e = 1 - (1 - k) ** 3; rt.textContent = Math.round(a + (b - a) * e); if (k < 1) requestAnimationFrame(step); };
+      setTimeout(() => requestAnimationFrame(step), 350);
+    }
   }, 700);
 }
 $('rematchBtn').onclick = () => { sfx.tap(); stopPetals(); const cfg = G.cfg.mode === 'bot' ? buildConfig() : G.cfg; startGame(cfg); };
@@ -920,7 +933,8 @@ function renderSettings() {
     b.setAttribute('aria-pressed', String(+b.dataset.v === settings.speed));
     b.onclick = () => { sfx.tap(); settings.speed = +b.dataset.v; saveSettings(); renderSettings(); };
   }
-  $('lvlNow').textContent = profile.games ? `Level ${levelOf(profile.rating)} after ${profile.games} games` : 'No games yet';
+  $('lvlNow').textContent = profile.games ? `${profile.rating}${isProvisional(profile) ? ' (provisional)' : ''} after ${profile.games} game${profile.games === 1 ? '' : 's'} · best ${profile.best}` : 'No games yet';
+  $('ratingSpark').innerHTML = sparkSVG(ratingHistory(), 300, 56);
   $('resetLvl').textContent = 'Reset';
 }
 const toggle = (id, key, after) => { $(id).onclick = () => { settings[key] = !settings[key]; saveSettings(); after && after(); renderSettings(); sfx.tap(); }; };
@@ -931,7 +945,7 @@ toggle('sTips', 'tips', () => { if (settings.tips) settings.tipsSeen = {}; });
 $('resetLvl').onclick = () => {
   const b = $('resetLvl');
   if (b.textContent === 'Reset') { b.textContent = 'Sure?'; return; }
-  profile = newProfile(); saveProfile(); renderSettings(); toast('Level reset');
+  profile = newProfile(); store.set('ratingStart', null); saveProfile(); renderSettings(); toast('Rating reset to ' + profile.rating);
 };
 
 /* ------------------------------------------------------------------ how to play */

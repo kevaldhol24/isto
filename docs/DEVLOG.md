@@ -13,6 +13,18 @@ One entry per task or session, **newest at the top**. Append; never rewrite hist
 **Next:** what's left or next up
 ```
 
+## 2026-12-12: Chess.com-style rating replaces levels
+**Phase:** G1 · **PR:** game-look
+**What:**
+- The 1–100 "level" is gone. Players see an Elo-style rating on the bots' calibrated scale, starting at **1200**, marked provisional (`1163?`) for the first 10 games (D-013).
+- **Every game against the computer is rated**, on any difficulty. Each bot's rating shows next to its name in the game, and under each difficulty in setup (Easy ~1005, Medium ~1207, Hard ~1409, Expert ~1544).
+- Result sheet: old → new rating counting up, a green/red +/− chip, a rating chart and a note (provisional / best / opponent rating). Settings: rating, best, chart, "Reset my rating".
+- Step sizes calmer: K 80 → 32 (was 120 → 40), 3–4 player games no longer ×1.5 (`multiFactor`). All in `TUNING.adaptive`.
+**Why:** Keval asked how his level got to 36 after two games, then asked for a chess.com-style rating; picked "all bot games count".
+**How:** `botRating()` and `isProvisional()` in `src/adaptive.js`; each bot's rating is stored in the game config. Old saved profiles carry over (same scale). Gotcha: a class called `.spark` already existed for home sparkles, so the chart is `.rchart`.
+**Result / feedback:** `node sim/adaptive-sim.js` (40 players × 60 games each) still settles at 52.8–61.1% wins (table in BOT.md). Screenshots of setup, play, result and settings at 390×844. `npm test` 15/15.
+**Next:** Keval's choices on timeout behaviour and pawn style.
+
 ## 2026-12-12: G1 feedback round 2: portrait only, route arrows, softer crosses
 **Phase:** G1 · **PR:** game-look
 **What:**

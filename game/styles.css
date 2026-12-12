@@ -317,9 +317,18 @@ svg { display: block; }
 .result-sheet p { margin: -4px 0 6px; color: var(--mute); }
 .final-level { background: #00000033; border-radius: 16px; padding: 12px; display: grid; gap: 8px; }
 .final-level .lv { display: flex; justify-content: center; align-items: baseline; gap: 10px; color: var(--mute); }
-.final-level .lv b { font: 400 34px/1 "Yatra One", serif; color: var(--thread); }
-.final-level .bar2 { height: 8px; border-radius: 4px; background: #ffffff1a; overflow: hidden; }
-.final-level .bar2 i { display: block; height: 100%; background: linear-gradient(90deg, #14a3a0, #7ee0d6); border-radius: 4px; transition: width 1.2s var(--ease-out); }
+.final-level .lv b { font: 400 38px/1 "Yatra One", serif; color: var(--thread); min-width: 3.2ch; font-variant-numeric: tabular-nums; }
+.final-level .lv .from { font-size: 17px; font-variant-numeric: tabular-nums; }
+.final-level .lv .arr { opacity: .6; }
+.final-level .delta { font-weight: 700; font-size: 17px; padding: 2px 9px; border-radius: 999px; background: #ffffff14; font-variant-numeric: tabular-nums; }
+.final-level .delta.up { color: #7ee0a0; background: #2fbf6a22; }
+.final-level .delta.down { color: #ff9a8a; background: #ff5a4a1f; }
+.rchart { display: block; width: 100%; height: auto; max-height: 56px; }
+.final-level .rnote { margin: 0; text-align: center; color: var(--mute); font-size: 13px; }
+.rating-box { display: grid; gap: 8px; padding: 12px 0; border-bottom: 1px solid #ffffff12; }
+.rating-box small { display: block; color: var(--mute); font-size: 13px; margin-top: 2px; }
+.pl .nm .rt { font-weight: 500; font-size: 12px; color: var(--mute); margin-left: 6px; font-variant-numeric: tabular-nums; }
+.diff small.rt { display: block; font-size: 11.5px; color: var(--mute); font-weight: 500; margin-top: 2px; }
 .final-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 4px 0 8px; }
 .final-stats div { background: #00000033; border-radius: 14px; padding: 10px 4px; display: grid; }
 .final-stats b { font: 400 26px/1.1 "Yatra One", serif; color: #fff3cf; }
@@ -350,3 +359,5 @@ svg { display: block; }
   .pl .nm { font-size: 14px; }
 }
 
+
+.diff.adaptive small.rt { color: inherit; opacity: .7; }

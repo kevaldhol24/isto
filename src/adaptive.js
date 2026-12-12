@@ -19,9 +19,18 @@ export function firstChance(rating, botRating, players = 2) {
 }
 
 export function newProfile() {
-  // A new player starts at public skill ~45 and moves fast for the first games.
-  return { rating: Math.round(skillRating(TUNING.adaptive.startSkill)), games: 0, wins: 0, streak: 0, history: [] };
+  // A new player starts at 1200 (chess.com style) and moves fast for the first games.
+  const A = TUNING.adaptive;
+  const rating = Math.round(A.startRating ?? skillRating(A.startSkill));
+  return { rating, best: rating, games: 0, wins: 0, streak: 0, history: [] };
 }
+
+/** True while the rating is still settling (first few games). */
+export const isProvisional = (profile) => profile.games < (TUNING.adaptive.provisionalGames ?? 10);
+
+/** Rating of a bot at a public skill (0..100) with a personality, on the same scale as players. */
+export const botRating = (skill, personality) =>
+  Math.round(skillRating(skill) + (CALIBRATION.personalities?.[personality]?.ratingOffset ?? 0));
 
 /**
  * Update after a game. botRating = rating of the bot(s) faced (from pickOpponent).
@@ -33,9 +42,10 @@ export function recordGame(profile, { botRating, won, players = 2 }) {
   const A = TUNING.adaptive;
   const K = Math.max(A.kMin, A.kStart - profile.games * A.kDecay);  // fast at first, then steady
   const score = won ? 1 : 0;
-  profile.rating = Math.round(Math.max(lo() - 200, Math.min(hi() + 200, profile.rating + K * (score - expected) * (players === 2 ? 1 : 1.5))));
+  profile.rating = Math.round(Math.max(lo() - 200, Math.min(hi() + 200, profile.rating + K * (score - expected) * (players === 2 ? 1 : (A.multiFactor ?? 1)))));
   profile.games++;
   if (won) profile.wins++;
+  profile.best = Math.max(profile.best ?? profile.rating, profile.rating);
   profile.streak = won ? Math.max(1, profile.streak + 1) : Math.min(-1, profile.streak - 1);
   profile.history.push({ won, botRating, rating: profile.rating });
   if (profile.history.length > 50) profile.history.shift();
@@ -68,6 +78,6 @@ export function pickOpponent(profile, { targetWin = TUNING.adaptive.targetWin, j
   r -= CALIBRATION.personalities?.[pers]?.ratingOffset ?? 0;
   const clamped = Math.max(LO, Math.min(HI, r));
   const skill = Math.round(((clamped - LO) / (HI - LO)) * 100);
-  const rating = skillRating(skill) + (CALIBRATION.personalities?.[pers]?.ratingOffset ?? 0);
-  return { skill, personality: pers, rating: Math.round(rating), expectedWin: +winChance(profile.rating, rating).toFixed(3) };
+  const rating = botRating(skill, pers);
+  return { skill, personality: pers, rating, expectedWin: +winChance(profile.rating, rating).toFixed(3) };
 }

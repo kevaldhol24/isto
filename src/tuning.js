@@ -28,8 +28,11 @@ export const TUNING = {
   adaptive: {
     targetWin: 0.55,       // player's intended chance to win a 2-player game
     jitter: 40,            // random rating spread between games
-    startSkill: 45,        // public skill a new player is assumed to have
-    kStart: 120, kMin: 40, kDecay: 8,  // rating step size: fast at first, then steady
+    startSkill: 45,        // (old) public skill a new player was assumed to have; used only if startRating is unset
+    startRating: 1200,     // displayed rating a new player starts at (chess.com style, D-013)
+    provisionalGames: 10,  // rating is marked provisional and moves fast for this many games
+    kStart: 80, kMin: 32, kDecay: 5,   // rating step size: fast while provisional, then steady (about ±16 a game)
+    multiFactor: 1,        // extra step size in 3-4 player games
     lossStreakEase: 40,    // rating eased per loss beyond 2 in a row
     winStreakPush: 30,     // rating pushed per win beyond 2 in a row
     rubberBand: 300,       // pull toward targetWin from the last 10 results

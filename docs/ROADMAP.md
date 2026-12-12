@@ -6,7 +6,7 @@ Work top to bottom. Tick boxes as you go and keep **Current status** up to date.
 - Browser prototype played by Keval: "good game, I liked it" (`prototype/index.html`, own rules copy and the old bot).
 - **B1 (bot foundation) done:** rules engine, simulation harness, tuned heuristic, expectimax expert, skill knob, personalities, calibration, adaptive matching. Numbers in `docs/BOT.md`.
 - **G1 (game look) in review:** full polished web game on GitHub Pages using the real engine and bots: home, setup, play, results, how-to, settings, characters, animations, sound. Retunable through `tuning.json`.
-- **G1 feedback round 1 done:** tap-the-piece moves, Ludo-style seats round the board with a turn timer ring, rules removed from play. Round 2: portrait only (D-012), route arrows off the grid lines, softer crosses.
+- **G1 feedback round 1 done:** tap-the-piece moves, Ludo-style seats round the board with a turn timer ring, rules removed from play. Round 2: portrait only (D-012), route arrows off the grid lines, softer crosses. Chess.com-style rating replaces levels (D-013).
 - **Next:** Keval picks timeout behaviour and pawn style; more phone playtesting.
 
 ## B1: Bot foundation
