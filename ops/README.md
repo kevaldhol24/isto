@@ -2,23 +2,25 @@
 
 The game sends one small summary per finished game (`game/stats.js`), if the player
 leaves "Share anonymous game stats" on in Settings. `ops/index.html` turns them into
-the numbers we tune from. Design and privacy rules: D-014 in `docs/DECISIONS.md`;
+the numbers we tune from. Design and privacy rules: D-014 and D-015 in `docs/DECISIONS.md`;
 what players are told: `privacy.html`.
 
-## Turn it on (Supabase, free tier)
-1. Create a project at supabase.com (any region; Mumbai is closest).
-2. SQL editor → paste `ops/schema.sql` → **change the ops secret** in it → Run.
-3. Project settings → API: copy the **Project URL** and the **anon public** key.
-4. In `tuning.json` set:
-   ```json
-   "stats": { "enabled": true, "kind": "supabase", "endpoint": "https://xxxx.supabase.co", "key": "<anon key>", "table": "games", "appVersion": "1.0.0" }
-   ```
-   Push to `main`. Players' games start arriving on their next visit (queued games are sent too).
-   The anon key is public by design: row-level security lets it insert only, never read.
-5. Open `https://kevaldhol24.github.io/isto/ops/` → Data source → paste URL, anon key and your ops secret → Load.
+## Turn it on (Cloudflare, like Getaway)
+The stats and live tuning live on the `ishto-ops` Cloudflare Worker (`server/`, D-015).
+1. In this repository: Settings → Secrets and variables → Actions → add `CLOUDFLARE_API_TOKEN` ("Workers Scripts: Edit"),
+   `CLOUDFLARE_ACCOUNT_ID` (the same values as in Getaway) and `ADMIN_KEY` (a new password, 16+ characters).
+2. Deploy: push to the `deploy/ops` branch (`git push origin main:deploy/ops`) or Actions → Ops deploy → Run workflow.
+3. The game already points at `https://ishto-ops.keval-dhol08.workers.dev` (`stats.endpoint` in `tuning.json`).
+   Games queued on players' devices are sent once the Worker is up.
+4. Open `https://kevaldhol24.github.io/isto/ops/` → Data source → the Worker URL and your admin key → Load games.
    They stay in that browser only.
 
 Bump `stats.appVersion` with each release so the page can compare versions.
+
+## Live tuning
+The **Live tuning** box at the bottom of the ops page publishes a JSON object (same shape as `tuning.json`, only
+`skill`, `adaptive`, `pacing`, `weights`, `personalities`, `calibration`). Every game applies it at its next start on
+top of `tuning.json`. Check, publish with a note, and go back to any earlier version (v0 = `tuning.json` only).
 
 ## Reading the page
 - **What to tune**: plain-language suggestions with the `tuning.json` change to try. Wait for a few hundred games.
@@ -33,5 +35,5 @@ Export the loaded records (Export button), then `node sim/ops-report.js games.js
 `node sim/ops-report.js --demo` and `ops/?demo` show made-up data.
 
 ## Deleting a player's data
-Players see the first 8 characters of their install id in Settings ("Stats ID"). To delete:
-`delete from games where iid like '<id>%';`
+Players can press Settings → "Delete my stats" (the Worker's `/forget`). Settings also shows a short "Stats ID" if
+someone emails a request instead.

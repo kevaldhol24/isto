@@ -65,35 +65,51 @@ import { TUNING, applyTuning } from '../src/tuning.js';
 const $ = (id) => document.getElementById(id);
 const pct = (x, d = 1) => (x == null ? '–' : (x * 100).toFixed(d) + '%');
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-let RAW = [], SOURCE = '';
+let RAW = [], SOURCE = '', LIVE = null;
 
 try { applyTuning(await (await fetch('../tuning.json', { cache: 'no-store' })).json()); } catch { /* defaults */ }
 const conf = JSON.parse(localStorage.getItem('ishto.ops') || '{}');
 
 function sourceBox() {
   return `<details ${RAW.length ? '' : 'open'}><summary>Data source${SOURCE ? `: ${esc(SOURCE)}` : ''}</summary>
-    <div class="row"><input id="sbUrl" placeholder="Supabase URL (https://xxxx.supabase.co)" value="${esc(conf.url || TUNING.stats.endpoint || '')}">
-      <input id="sbKey" placeholder="Public anon key" value="${esc(conf.key || TUNING.stats.key || '')}">
-      <input id="sbSecret" type="password" placeholder="Ops secret (from ops/schema.sql)" value="${esc(conf.secret || '')}">
-      <button id="loadSb">Load from Supabase</button></div>
+    <div class="row"><input id="opsUrl" placeholder="Ops Worker URL" value="${esc(conf.url || TUNING.stats.endpoint || '')}">
+      <input id="opsKey" type="password" placeholder="Admin key (the ADMIN_KEY secret)" value="${esc(conf.key || '')}">
+      <button id="loadOps">Load games</button></div>
     <div class="row"><input type="file" id="file" accept=".json,application/json"><button class="ghost" id="demoBtn">Show demo data</button></div>
-    <p class="note">The URL, key and secret are kept only in this browser. The secret lets this page read the games table through <code>ops_export()</code>; the game itself can only add rows.</p></details>`;
+    <p class="note">The admin key is kept only in this browser and sent only to the ops Worker. Five wrong keys lock it out for 15 minutes.</p></details>`;
 }
 
-async function loadSupabase() {
-  const url = $('sbUrl').value.trim().replace(/\/$/, ''), key = $('sbKey').value.trim(), secret = $('sbSecret').value;
-  localStorage.setItem('ishto.ops', JSON.stringify({ url, key, secret }));
-  Object.assign(conf, { url, key, secret });
+const api = async (path, opts = {}) => {
+  const res = await fetch(conf.url.replace(/\/$/, '') + '/admin/api/' + path, { ...opts, headers: { 'x-admin-key': conf.key, 'content-type': 'application/json', ...(opts.headers || {}) } });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok && res.status !== 422) throw new Error(j.error === 'wrong-key' ? 'Wrong admin key.' : j.error === 'locked' ? 'Too many wrong keys: locked for a while.' : j.error === 'off' ? 'The admin key is not set on the Worker yet (ADMIN_KEY secret).' : `The Worker said ${res.status} ${j.error || ''}`);
+  return j;
+};
+
+async function loadOps() {
+  conf.url = $('opsUrl').value.trim().replace(/\/$/, ''); conf.key = $('opsKey').value;
+  localStorage.setItem('ishto.ops', JSON.stringify({ url: conf.url, key: conf.key }));
   const rows = [];
-  for (let skip = 0; ; skip += 1000) {
-    const res = await fetch(`${url}/rest/v1/rpc/ops_export`, { method: 'POST', headers: { apikey: key, authorization: 'Bearer ' + key, 'content-type': 'application/json' }, body: JSON.stringify({ secret, skip, lim: 1000 }) });
-    if (!res.ok) throw new Error(`Supabase said ${res.status}: ${(await res.text()).slice(0, 200)}`);
-    const page = await res.json();
-    rows.push(...page);
-    if (page.length < 1000) break;
+  for (let skip = 0; ; skip += 5000) {
+    const page = await api(`games?skip=${skip}&lim=5000`);
+    rows.push(...page.rows);
+    if (page.rows.length < 5000) break;
   }
-  if (!rows.length) throw new Error('No games yet (or the secret is wrong: a wrong secret returns nothing).');
-  setData(rows, `Supabase, ${rows.length} games`);
+  LIVE = await api('config').catch(() => null);
+  if (!rows.length) { SOURCE = 'Ops Worker, no games yet'; RAW = []; render(); return; }
+  setData(rows, `Ops Worker, ${rows.length} games`);
+}
+
+function liveBox() {
+  if (!LIVE) return '';
+  const cur = LIVE.config;
+  return `<section class="card w12" id="live"><h2>Live tuning</h2><p class="h">Published here, applied by every game at its next start on top of tuning.json (cached up to a minute). Allowed: skill, adaptive, pacing, weights, personalities, calibration. Never the shells or the rules.</p>
+    <p class="note" style="margin:0 0 8px">${cur ? `In use: <b>v${cur.v}</b> from ${esc(cur.at.slice(0, 16).replace('T', ' '))}${cur.note ? ` · ${esc(cur.note)}` : ''}` : 'In use: nothing published (the game uses tuning.json).'}</p>
+    <textarea id="liveJson" spellcheck="false" style="width:100%;min-height:150px;font:13px/1.5 ui-monospace,monospace;background:#00000055;color:#ffe2a6;border:1px solid var(--line);border-radius:10px;padding:10px">${esc(JSON.stringify(cur?.values ?? {}, null, 2))}</textarea>
+    <div class="row" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><input id="liveNote" placeholder="Note (what and why)" style="flex:1 1 240px"><button class="ghost" id="liveCheck">Check</button><button id="livePublish">Publish</button></div>
+    <p class="note" id="liveMsg"></p>
+    ${LIVE.history?.length ? `<table style="margin-top:8px"><tr><th>Version</th><th>When</th><th>Changes</th><th>Note</th><th></th></tr>${LIVE.history.map((h) => `<tr><td>v${h.v}</td><td>${new Date(h.at).toISOString().slice(0, 16).replace('T', ' ')}</td><td>${esc(h.keys.join(', ') || 'none')}</td><td>${esc(h.note || '')}</td><td>${cur && h.v === cur.v ? '<span class="tag ok">in use</span>' : `<button class="ghost" data-rollback="${h.v}">Use again</button>`}</td></tr>`).join('')}<tr><td>v0</td><td></td><td>tuning.json only</td><td></td><td>${cur && Object.keys(cur.values || {}).length ? '<button class="ghost" data-rollback="0">Use again</button>' : ''}</td></tr></table>` : ''}
+  </section>`;
 }
 
 function setData(rows, label) {
@@ -135,7 +151,7 @@ function calSVG(cal) {
 
 function render() {
   const out = $('out');
-  if (!RAW.length) { out.innerHTML = sourceBox() + '<div class="empty">No data loaded. Connect Supabase, load an exported JSON file, or look at demo data.</div>'; wire(); return; }
+  if (!RAW.length) { out.innerHTML = sourceBox() + liveBox() + `<div class="empty">${SOURCE ? 'No games yet. They appear here once players finish games.' : 'No data loaded. Connect the ops Worker, load an exported JSON file, or look at demo data.'}</div>`; wire(); return; }
   const recs = filtered();
   const A = aggregate(recs, { targetWin: TUNING.adaptive.targetWin });
   const S = suggestions(A), O = A.overview;
@@ -167,19 +183,23 @@ function render() {
     <table><tr><th>Table</th><th class="r">Games</th><th class="r">First player won</th><th></th></tr>${A.firstAdv.map((r) => `<tr><td>${r.label}</td><td class="r">${r.n}</td><td class="r">${pct(r.rate)}</td><td>${rbar(r, r.fair)}</td></tr>`).join('')}</table></section>
   <section class="card w4"><h2>Players</h2><p class="h">Games per install.</p>${hist(O.gamesPerInstall)}</section>
   <section class="card w4"><h2>Platforms</h2>${hist(O.platforms)}</section>
-  <section class="card w4"><h2>App versions</h2>${hist(O.versions)}</section>`;
+  <section class="card w4"><h2>App versions</h2>${hist(O.versions)}</section>` + liveBox();
   wire();
 }
 
 function wire() {
-  $('loadSb')?.addEventListener('click', async (e) => { e.target.textContent = 'Loading…'; try { await loadSupabase(); } catch (err) { alert(err.message); render(); } });
+  $('loadOps')?.addEventListener('click', async (e) => { e.target.textContent = 'Loading…'; try { await loadOps(); } catch (err) { alert(err.message); render(); } });
+  const vals = () => { try { return JSON.parse($('liveJson').value || '{}'); } catch (err) { $('liveMsg').textContent = 'Not valid JSON: ' + err.message; return null; } };
+  $('liveCheck')?.addEventListener('click', async () => { const v = vals(); if (!v) return; const r = await api('check', { method: 'POST', body: JSON.stringify({ values: v }) }); $('liveMsg').textContent = r.problems.length ? r.problems.join(' ') : 'Looks good.'; });
+  $('livePublish')?.addEventListener('click', async () => { const v = vals(); if (!v) return; if (!confirm('Publish this tuning to every player?')) return; const r = await api('config', { method: 'POST', body: JSON.stringify({ values: v, note: $('liveNote').value }) }); if (r.v) { LIVE = await api('config'); render(); document.getElementById('live')?.scrollIntoView(); } else $('liveMsg').textContent = r.problems.join(' '); });
+  for (const b of document.querySelectorAll('[data-rollback]')) b.addEventListener('click', async () => { if (!confirm(`Go back to v${b.dataset.rollback}?`)) return; await api('rollback', { method: 'POST', body: JSON.stringify({ v: +b.dataset.rollback }) }); LIVE = await api('config'); render(); });
   $('demoBtn')?.addEventListener('click', () => setData(demoRecords(), 'Demo data (made up)'));
   $('file')?.addEventListener('change', async (e) => { const f = e.target.files[0]; if (!f) return; try { setData(JSON.parse(await f.text()), f.name); } catch (err) { alert('Could not read that file: ' + err.message); } });
 }
 for (const id of ['fPlat', 'fApp', 'fDays']) $(id).addEventListener('change', render);
 $('exportBtn').addEventListener('click', () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(filtered())], { type: 'application/json' })); a.download = `ishto-games-${new Date().toISOString().slice(0, 10)}.json`; a.click(); });
 if (new URLSearchParams(location.search).has('demo')) setData(demoRecords(), 'Demo data (made up)');
-else if (conf.url && conf.secret) loadSupabase().catch(() => render());
+else if (conf.url && conf.key) loadOps().catch(() => render());
 else render();
 </script>
 </body>

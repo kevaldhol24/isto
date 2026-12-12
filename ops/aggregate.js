@@ -3,7 +3,7 @@
 import { throwOdds, THROWS } from '../src/engine.js';
 import { firstChance } from '../src/adaptive.js';
 
-/** Supabase rows {id, iid, app, plat, created_at, data:{...}} or flat records -> flat records. */
+/** Rows with the game record nested under `data` ({id, iid, app, plat, created_at, data}) or flat records -> flat records. */
 export function normalize(rows) {
   return rows.map((r) => (r.data && typeof r.data === 'object' ? { ...r.data, id: r.id, iid: r.iid, app: r.app, plat: r.plat, ts: r.data.ts || r.created_at } : r))
     .filter((r) => r && r.v >= 1 && Array.isArray(r.players));

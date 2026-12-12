@@ -38,14 +38,12 @@ export const TUNING = {
     rubberBand: 300,       // pull toward targetWin from the last 10 results
   },
   // Bot pacing in the game UI, milliseconds.
-  // Anonymous game stats (D-014, game/stats.js). Nothing is sent until enabled with an endpoint.
+  // Anonymous game stats and live tuning (D-014, D-015, game/stats.js, server/).
   stats: {
-    enabled: false,
-    kind: 'supabase',      // 'supabase' (REST insert into a table) or 'json' (POST a JSON array anywhere)
-    endpoint: '',          // e.g. https://xxxx.supabase.co
-    key: '',               // Supabase anon (public) key: insert-only by row-level security
-    table: 'games',
-    appVersion: '1.0.0',
+    enabled: true,                                          // players can still switch it off in Settings
+    endpoint: 'https://ishto-ops.keval-dhol08.workers.dev', // the ishto-ops Cloudflare Worker
+    liveTuning: true,                                       // apply tuning published from the ops page
+    appVersion: '1.0.0',                                    // bump with each release
   },
   pacing: {
     think: 650, thinkJitter: 450, afterThrow: 420,

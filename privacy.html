@@ -39,7 +39,7 @@
 
 <h2>What stays on your device</h2>
 <p>The game stores these on your phone or in your browser only. We never receive them:</p>
-<ul><li>your settings (sound, vibration, speed, tips);</li><li>your rating and its history, and games won and played;</li><li>a game in progress, so you can continue later;</li><li>stats waiting to be sent while you are offline.</li></ul>
+<ul><li>your settings (sound, vibration, speed, tips);</li><li>your rating and its history, and games won and played;</li><li>a game in progress, so you can continue later;</li><li>stats waiting to be sent while you are offline;</li><li>two random values used only for the stats: an ID, and a key that proves a "Delete my stats" request comes from your device.</li></ul>
 <p>Uninstalling the app, or clearing the site's data in your browser, deletes all of it.</p>
 
 <h2>Anonymous game stats</h2>
@@ -48,17 +48,20 @@
 <tr><td>A random ID made by the game on your device (not linked to your phone, Google account, advertising ID or anything else)</td><td>To count how many people play and how ratings change over many games</td></tr>
 <tr><td>Game details: difficulty, number of players, computer characters and their ratings, who won, your rating before and after, number of throws, captures, how long the game took, how many times each throw came up, whether the turn timer ran out</td><td>To check that the difficulty levels and ratings are fair, and that the shells match real cowrie odds</td></tr>
 <tr><td>App version and platform (Android or web), date and time</td><td>To compare versions after a change</td></tr></table>
-<p>We do <b>not</b> collect your name, email, phone number, contacts, photos, location, advertising ID, device ID or the names typed in pass-and-play. We do not store IP addresses with the stats. Stats are stored with Supabase (our database provider), which processes them for us under its own security and privacy terms. Network traffic is encrypted (HTTPS).</p>
+<p>We do <b>not</b> collect your name, email, phone number, contacts, photos, location, advertising ID, device ID or the names typed in pass-and-play. We do not store IP addresses with the stats. Stats are stored on Cloudflare (our hosting provider for the stats server), which processes them for us under its own security and privacy terms. The stats server does not keep IP addresses. Network traffic is encrypted (HTTPS).</p>
 <p>We use the stats only to improve Ishto, mainly to tune the computer players and the rating system. We do not sell them, share them with advertisers, or use them to build profiles of people. We may publish overall figures, such as "players win 55% of Adaptive games".</p>
 <p>We keep game summaries for up to 3 years, then delete them or keep only totals.</p>
 
 <h2>Your choices</h2>
 <ul><li><b>Switch stats off:</b> Settings → "Share anonymous game stats". Nothing more is sent, and summaries waiting on your device are discarded.</li>
-<li><b>Delete what was sent:</b> because the stats are anonymous, we can't tell which ones are yours. If you want them deleted, email us the "Stats ID" shown in Settings and we will remove every summary with that ID.</li>
+<li><b>Delete what was sent:</b> Settings → "Delete my stats" removes every summary your device has sent. You can also email us the "Stats ID" shown in Settings and we will remove them.</li>
 <li><b>Delete everything on your device:</b> uninstall the app or clear the site's data.</li></ul>
 
 <h2>Children</h2>
 <p>Ishto is a family board game that people of all ages can play. We don't ask for personal information from anyone, children included, and the anonymous stats contain none.</p>
+
+<h2>Game updates</h2>
+<p>When the game starts, it downloads the latest balance settings for the computer players from our server. This sends nothing about you.</p>
 
 <h2>Other services</h2>
 <p>Ishto does not include advertising, analytics or social media SDKs. Google Play, or your web host and browser, may collect information under their own policies when you download or open the game.</p>

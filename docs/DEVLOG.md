@@ -13,6 +13,19 @@ One entry per task or session, **newest at the top**. Append; never rewrite hist
 **Next:** what's left or next up
 ```
 
+## 2026-12-12: Stats on Cloudflare like Getaway, live tuning, Delete my stats
+**Phase:** launch prep · **PR:** stats-ops (#4)
+**What:**
+- `server/`: `ishto-ops` Cloudflare Worker (copied and adapted from Getaway's `getaway-ops`): SQLite Durable Object with `games`, `installs`, `daycount`, `configs`, `locks`; `POST /games`, `POST /forget`, `GET /config`, `/admin/api/{games,summary,config,check,rollback,ping}`; caps 150 games per install per day and 25k per day; daily alarm deletes games older than 3 years.
+- `.github/workflows/ops-deploy.yml`: deploy on push to `deploy/ops` (secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `ADMIN_KEY`).
+- Game: `game/stats.js` posts `{id, key, recs}` to the Worker; install key for "Delete my stats" (new Settings row); live tuning fetched after `tuning.json` (2.5 s timeout). `TUNING.stats` now `{enabled: true, endpoint: https://ishto-ops.keval-dhol08.workers.dev, liveTuning: true, appVersion}`.
+- Ops page: loads games through the admin API with the admin key; new **Live tuning** box (check, publish with note, history, go back to any version).
+- Supabase schema removed; privacy policy updated (Cloudflare, Delete my stats, live settings download).
+**Why:** Keval: "can we do same as we do for Getaway and publish on Cloudflare?" Getaway keeps the game on GitHub Pages and runs stats, live tuning and admin on a Cloudflare Worker (D-015).
+**How:** Typed with `@cloudflare/workers-types` (`npx tsc --noEmit` clean). Durable Object RPC returns are cast at the call site (complex return types collapse to `never`).
+**Result / feedback:** Ran the Worker locally with `wrangler dev`: inserts, duplicate ignored, wrong origin 403, wrong admin key 401, publish/validation/`/config`, forget with wrong and right key. End to end in Playwright: finished a game → record arrived → ops page loaded it → published live tuning (targetWin 0.57) → reloaded game applied it → "Delete my stats" removed it. `npm test` 18/18.
+**Next:** Keval adds the three secrets to the isto repo; then deploy with `git push origin main:deploy/ops`. Contact email still a placeholder in the legal pages.
+
 ## 2026-12-12: Published (PR 1 + PR 2 merged), anonymous game stats, ops page, privacy and terms
 **Phase:** G1 → launch prep · **PR:** stats-ops
 **What:**

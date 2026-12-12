@@ -46,7 +46,9 @@ const ratingHistory = () => [store.get('ratingStart', null) ?? profile.history[0
 
 /* ------------------------------------------------------------------ boot */
 $('defs').innerHTML = defsSVG();
-fetch('tuning.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).then((j) => { if (j) applyTuning(j); }).catch(() => {});
+// tuning.json first, then the live tuning published from the ops page on top (D-015).
+fetch('tuning.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).then((j) => { if (j) applyTuning(j); }).catch(() => {})
+  .then(() => Stats.liveTuning()).then((live) => { if (live) applyTuning(live); }).then(() => Stats.flush());
 
 /* ------------------------------------------------------------------ screens & sheets */
 function show(id) {
@@ -953,6 +955,7 @@ function renderSettings() {
   const sw = (id, v) => $(id).setAttribute('aria-checked', String(!!v));
   sw('sSound', settings.sound); sw('sHaptic', settings.haptic); sw('sAuto', settings.auto); sw('sTips', settings.tips); sw('sStats', settings.shareStats);
   $('statsId').textContent = 'Stats ID: ' + Stats.installId().slice(0, 8);
+  $('forgetStats').textContent = 'Delete'; $('forgetStats').dataset.sure = '';
   for (const b of $('sSpeed').querySelectorAll('button')) {
     b.setAttribute('aria-pressed', String(+b.dataset.v === settings.speed));
     b.onclick = () => { sfx.tap(); settings.speed = +b.dataset.v; saveSettings(); renderSettings(); };
@@ -967,6 +970,14 @@ toggle('sHaptic', 'haptic', () => haptic(15));
 toggle('sAuto', 'auto');
 toggle('sTips', 'tips', () => { if (settings.tips) settings.tipsSeen = {}; });
 toggle('sStats', 'shareStats', () => { if (!settings.shareStats) Stats.clearQueue(); else Stats.flush(); });
+$('forgetStats').onclick = async () => {
+  const b = $('forgetStats');
+  if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Sure?'; return; }
+  b.disabled = true; b.textContent = 'Deleting…';
+  const ok = await Stats.forgetMe();
+  b.disabled = false; b.dataset.sure = ''; b.textContent = 'Delete';
+  toast(ok ? 'Your game stats were deleted' : 'Could not reach the server. Try again when online.');
+};
 $('resetLvl').onclick = () => {
   const b = $('resetLvl');
   if (b.textContent === 'Reset') { b.textContent = 'Sure?'; return; }
@@ -1005,4 +1016,3 @@ show('home');
 if (!store.get('seenHowto', false)) { store.set('seenHowto', true); setTimeout(() => openSheet('howto'), 600); }
 window.__ishto = { get G() { return G; }, startGame, buildConfig, setup, settings, choose, doThrowInput, petals };
 try { screen.orientation?.lock?.('portrait').catch(() => {}); } catch {}
-Stats.flush();

@@ -12,7 +12,7 @@ test('ops aggregation on demo records', () => {
   assert.ok(Array.isArray(suggestions(A)));
 });
 
-test('supabase rows are flattened', () => {
+test('nested rows are flattened', () => {
   const [r] = demoRecords({ installs: 1 });
   const { id, iid, app, plat, ...data } = r;
   const flat = normalize([{ id, iid, app, plat, created_at: r.ts, data }]);

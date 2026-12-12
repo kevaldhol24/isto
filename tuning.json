@@ -42,11 +42,9 @@
   "onTimeout": "nudge"
  },
  "stats": {
-  "enabled": false,
-  "kind": "supabase",
-  "endpoint": "",
-  "key": "",
-  "table": "games",
+  "enabled": true,
+  "endpoint": "https://ishto-ops.keval-dhol08.workers.dev",
+  "liveTuning": true,
   "appVersion": "1.0.0"
  },
  "weights": {
