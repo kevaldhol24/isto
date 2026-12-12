@@ -165,7 +165,7 @@ svg { display: block; }
 #play { padding: var(--safe-t) env(safe-area-inset-right, 0px) var(--safe-b) env(safe-area-inset-left, 0px); }
 .table { flex: 1; min-height: 0; display: grid; justify-items: center; align-content: center; gap: 8px; padding: 4px 10px 10px;
   grid-template-columns: minmax(0, 1fr); grid-template-areas: "hud" "a" "board" "b" "side"; }
-.hud { grid-area: hud; width: 100%; display: flex; justify-content: space-between; }
+.hud { grid-area: hud; width: min(var(--bw), 100%); display: flex; justify-content: space-between; }
 .seats { width: min(var(--bw), 100%); display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 64px; }
 .seats-a { grid-area: a; } .seats-b { grid-area: b; }
 .board-wrap { grid-area: board; position: relative; width: var(--bw); aspect-ratio: 1; }
@@ -337,35 +337,14 @@ svg { display: block; }
 }
 
 /* ---- adaptive layout: landscape and small screens (kept last so it wins) ---- */
-@media (orientation: landscape) and (min-width: 600px) {
-  .table { --bw: min(calc(100dvh - 24px - var(--safe-t) - var(--safe-b)), calc(100vw - 500px), 860px);
-    grid-template-columns: minmax(170px, 260px) auto minmax(220px, 340px); grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-areas: "hud board side" "a board side" "b board side"; justify-content: center; align-content: center; gap: 6px clamp(14px, 3vw, 40px); padding: 12px 16px; }
-  .seats { flex-direction: column; align-items: stretch; justify-content: flex-start; width: 100%; gap: 10px; }
-  .seats-b { justify-content: flex-end; }
-  .pl, .pl.right { max-width: none; flex-direction: row; padding: 6px 12px 6px 6px; text-align: left; }
-  .pl.right .pips { justify-content: flex-start; }
-  .pl.empty { display: none; }
-  .pl .bubble, .pl.right .bubble, .seats-b .bubble { top: 50%; bottom: auto; left: calc(100% + 10px); right: auto; transform: translateY(-50%) scale(.6); }
-  .pl .bubble.show, .pl.right .bubble.show, .seats-b .bubble.show { transform: translateY(-50%) scale(1); }
-  .bubble::before, .seats-b .bubble::before { top: 50%; left: -6px; bottom: auto; margin: -6px 0 0; border: 6px solid transparent; border-left: 0; border-right-color: #fff6e2; }
-  .hud { align-self: start; }
-  .board-wrap { align-self: center; }
-  .side { align-self: center; width: 100%; }
-  .tray-wrap { grid-template-columns: minmax(0, 1fr); }
-  .tray { height: auto; aspect-ratio: 1.55; max-height: 40dvh; }
-  .tray-top { flex-wrap: wrap; row-gap: 6px; }
-  .tray-top > * { white-space: nowrap; }
-  .result { grid-template-columns: auto minmax(0, 1fr); justify-items: start; align-items: center; gap: 12px; text-align: left; min-height: 64px; }
-  .result span { max-width: none; font-size: 15px; }
+/* Portrait only (D-012). Wide screens get the same phone-shaped column, centred.
+   A phone turned sideways gets a "turn upright" card instead of a squashed board. */
+#rotate { display: none; }
+@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+  #rotate { display: grid; position: fixed; inset: 0; z-index: 9999; place-items: center; align-content: center; gap: 14px; background: var(--bg, #1a0b06); color: #fff3cf; text-align: center; font-size: 17px; padding: 24px; }
+  #rotate svg { width: 64px; height: 64px; animation: tilt 2.4s ease-in-out infinite; }
 }
-@media (orientation: landscape) and (max-height: 500px) {
-  .pl .av { width: 40px; height: 40px; }
-  .pl { padding: 4px 10px 4px 4px; }
-  .pl .nm { font-size: 14px; }
-  .seats { gap: 6px; }
-  .hud .btn.icon { width: 40px; min-height: 40px; }
-}
+@keyframes tilt { 0%, 30% { transform: rotate(-90deg); } 60%, 100% { transform: rotate(0); } }
 @media (max-width: 380px) and (orientation: portrait) {
   .pl .av { width: 44px; height: 44px; }
   .pl .nm { font-size: 14px; }

@@ -4,7 +4,7 @@
   "description": "The cowrie-shell race game of Gujarat (Chowka Bara, Ashta Chamma).",
   "start_url": "./",
   "display": "standalone",
-  "orientation": "any",
+  "orientation": "portrait",
   "background_color": "#1a0b0d",
   "theme_color": "#1a0b0d",
   "icons": [{ "src": "game/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]

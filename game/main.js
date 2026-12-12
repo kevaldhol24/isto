@@ -965,3 +965,4 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) saveG
 show('home');
 if (!store.get('seenHowto', false)) { store.set('seenHowto', true); setTimeout(() => openSheet('howto'), 600); }
 window.__ishto = { get G() { return G; }, startGame, buildConfig, setup, settings, choose, doThrowInput, petals };
+try { screen.orientation?.lock?.('portrait').catch(() => {}); } catch {}

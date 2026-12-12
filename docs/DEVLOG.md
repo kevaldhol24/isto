@@ -13,6 +13,16 @@ One entry per task or session, **newest at the top**. Append; never rewrite hist
 **Next:** what's left or next up
 ```
 
+## 2026-12-12: G1 feedback round 2: portrait only, route arrows, softer crosses
+**Phase:** G1 · **PR:** game-look
+**What:**
+- Landscape layout removed (D-012). Every screen uses the phone-shaped portrait column, centred on wide screens (top bar now matches the board width). A phone turned sideways shows a "Turn your phone upright to play" card; the manifest asks for portrait and the game tries `screen.orientation.lock` where allowed (installed app / fullscreen).
+- Route chevrons moved off the grid lines: each now sits inside its square, 30% of the way towards the next square.
+- Safe-square crosses drawn at 72% opacity.
+**Why:** Keval: "remove landscape, we only do vertical"; arrows overlapped the grid lines; crosses slightly too strong.
+**Result / feedback:** Screenshots at 390×844, 1440×900 and 844×390 (rotate card). No console errors.
+**Next:** Keval's choice on timeout behaviour and pawn style.
+
 ## 2026-12-12: G1 feedback round 1: tap the piece, Ludo layout, turn timer, landscape
 **Phase:** G1 · **PR:** game-look
 **What:**

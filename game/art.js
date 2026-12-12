@@ -95,9 +95,9 @@ function homeMedallion() {
 function crossMark(cell) {
   const { x, y } = cellCenter(cell);
   const d = 34;
-  return stitch(`M${x - d} ${y - d}L${x + d} ${y + d}M${x + d} ${y - d}L${x - d} ${y + d}`, '#fff3d6', 3.4, '6 3.4') +
+  return '<g opacity=".72">' + stitch(`M${x - d} ${y - d}L${x + d} ${y + d}M${x + d} ${y - d}L${x - d} ${y + d}`, '#fff3d6', 3.4, '6 3.4') +
     stitch(`M${x - d + 5} ${y - d}L${x + d} ${y + d - 5}M${x + d - 5} ${y - d}L${x - d} ${y + d - 5}`, '#f3a21b', 1.4, '3 3') +
-    mirror(x, y, 6, '#fff3d6');
+    mirror(x, y, 6, '#fff3d6') + '</g>';
 }
 
 /** Small stitched chevrons that show which way pawns travel (outer anticlockwise, inner clockwise). */
@@ -106,7 +106,8 @@ function routeHints() {
   const p0 = PATHS[0];
   const arrowAt = (i, color) => {
     const a = cellCenter(p0[i]), b = cellCenter(p0[i + 1]);
-    const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, ang = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
+    // sit inside square i, near the edge it leaves by, so the chevron never lies on a grid line
+    const mx = a.x + (b.x - a.x) * 0.3, my = a.y + (b.y - a.y) * 0.3, ang = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
     return `<path d="M-6 -7L3 0L-6 7" transform="translate(${mx} ${my}) rotate(${ang})" fill="none" stroke="${color}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" opacity=".55"/>`;
   };
   // every outer edge and the inner ring (path is rotation-symmetric for all seats)
