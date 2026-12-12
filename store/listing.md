@@ -1,0 +1,72 @@
+# Google Play store listing (copy and paste)
+
+Everything for **Main store listing** and **App content** in Play Console. Character limits are Play's. Images are in this folder; regenerate them with `node app/brand/make-store-art.cjs` after a visual change (see docs/ANDROID.md).
+
+## App details
+- **App name** (30): `Ishto: Cowrie Board Game`  *(24 chars)*
+- **Short description** (80): `The cowrie-shell race game of Gujarat. Chowka Bara and Ashta Chamma on your phone.` *(80 chars)*
+- **Category:** Game › Board
+- **Tags (pick up to 5):** Board, Strategy, Family, Casual, Offline
+- **Contact email:** your developer email (shown publicly)
+- **Website:** https://kevaldhol24.github.io/isto/
+- **Privacy policy:** https://kevaldhol24.github.io/isto/privacy.html
+
+## Full description (4000)
+```
+Ishto is the cowrie-shell race game Gujarat has played on courtyard floors for generations, also known as Chowka Bara and Ashta Chamma. Now on your phone, made with care.
+
+THROW THE COWRIES
+Four real-feeling cowrie shells decide every move. Count the mouths facing up: 1, 2, 3 or 4, and when all four land face down it's Ashta, eight squares and another throw. The odds are those of real shells, never rigged.
+
+RACE YOUR FOUR PIECES HOME
+Start on your crossed square, go once round the outer ring, then wind the inner ring to the centre. Land on a rival to send them back to start and throw again. Crossed squares are safe for everyone. Capture once before your pieces can enter the inner ring, and bring all four home with an exact count to win.
+
+PLAY THE COMPUTER CHARACTERS
+Masi, Dadi, Chintu and Kaka each play their own way: steady, patient, racing or hunting. Pick Easy, Medium, Hard or Expert, or let Adaptive match you quietly so every game stays close. Every game is rated, so you can watch your rating climb.
+
+PASS AND PLAY
+Two to four players on one phone. Perfect for family evenings, travel, and teaching the game to the next generation.
+
+MADE WITH CARE
+• A Kutch-embroidered cloth board, Sankheda lacquered pieces and a brass thali for the shells
+• Hand-tuned sound and haptics
+• Works fully offline, no account needed
+• No ads, no in-app purchases
+• Your game is saved if you leave mid-way
+
+How to play is in the menu any time. Enjoy the game!
+```
+
+## Graphics
+| Asset | File | Play's spec |
+|---|---|---|
+| App icon | `store/icon-512.png` | 512×512 PNG, 32-bit |
+| Feature graphic | `store/feature-graphic.png` | 1024×500 PNG/JPG, no alpha |
+| Phone screenshots | `store/screenshots/phone-*.png` | 2–8, 1080×1920 (9:16) |
+
+Upload the screenshots in file order: 1 board, 2 throw, 3 characters, 4 capture/rules, 5 rating, 6 home.
+
+## App content answers
+- **Privacy policy:** https://kevaldhol24.github.io/isto/privacy.html
+- **Ads:** No, the app does not contain ads.
+- **App access:** All functionality is available without special access (no login).
+- **Content rating (IARC questionnaire):** Category *Game*. Violence: none. Fear: none. Sexuality: none. Language: none. Controlled substances: none. Crude humour: none. **Gambling: no** (the shells are dice; there is no betting, real money or simulated casino). Users interact / share content: no (no online play, no chat). Shares location: no. Digital purchases: no. Expected result: **Everyone / PEGI 3 / IARC 3+**.
+- **Target audience and content:** **13 and over** (13–15, 16–17, 18+). Choosing under-13 brings in the Families policy (teacher-approved rules, stricter data limits and review), which is a separate project. Appeals to children? *No, not primarily.*
+- **News app:** No. **COVID-19 tracing:** No. **Government app:** No. **Financial features:** None. **Health:** None.
+- **Data safety:** see below. It depends on whether anonymous game stats are switched on when you publish.
+
+### Data safety form
+**A) Stats switched off** (`stats.endpoint` empty in `tuning.json`, the default):
+- Does your app collect or share any of the required user data types? **No.**
+- Is all user data encrypted in transit? Not applicable (nothing sent). Answer **Yes** if asked; the only network call is HTTPS to GitHub Pages for `tuning.json`, which carries no user data.
+- Account deletion: not applicable (no accounts).
+
+**B) Stats switched on** (anonymous game records to the stats backend, players can turn it off in Settings):
+- Collects data: **Yes**. Shares data: **No** (a service provider processing for you is not "sharing").
+- Encrypted in transit: **Yes** (HTTPS). Users can request deletion: **No accounts; data is anonymous** (answer per the form's options; the privacy page explains how to turn it off).
+- Data types, each: *Collected · not shared · not processed ephemerally · optional (user can turn off) · purpose: Analytics*
+  - **App activity › In-app interactions** (game results, moves summary, game length)
+  - **App info and performance › Diagnostics** only if crash/error reports are added later (not now)
+  - **Device or other IDs** (random install ID generated by the app, not the advertising ID)
+
+Update this form **before** turning stats on in `tuning.json` for a published app. Google checks that the form matches what the app does.

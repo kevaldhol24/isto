@@ -13,6 +13,20 @@ One entry per task or session, **newest at the top**. Append; never rewrite hist
 **Next:** what's left or next up
 ```
 
+## 2026-12-12: Android app and Google Play pipeline
+**Phase:** P1 (publish) · **PR:** #3 (claude/project-thread-j28cbu)
+**What:**
+- `app/`: Capacitor 9 Android project (target/compile SDK 37, min 26), app ID `com.kditlabs.ishto`. `app/build-web.js` copies the game into the app; no game fork (D-014).
+- `game/native.js`: Android back button (close sheet → pause game → home → background), `platform`, live `tuning.json` from GitHub Pages with the bundled copy as fallback. No-op on the web.
+- Fonts self-hosted in `game/fonts/` (Yatra One, Hind Vadodara; OFL; latin + latin-ext), Google Fonts link removed from `index.html`.
+- New icon (cowrie on Kutch maroon with a stitched ring): adaptive + themed (monochrome) launcher icons, Play 512 icon, PWA PNG and maskable icons, all rendered from `app/brand/icon-parts.cjs`. Android 12+ splash on the night colour.
+- `.github/workflows/android.yml`: tests → debug APK + release AAB (signed when the `ISHTO_*` secrets exist), APK content check (`aapt2 dump badging`), emulator smoke test (fails on JS errors at start-up), GitHub Release on `v*` tags, optional upload to a Play track with a service account.
+- `store/`: listing text, Data safety and content rating answers (`listing.md`), feature graphic, six framed 1080×1920 screenshots, release notes. `docs/PLAYSTORE.md`: Keval's step-by-step (account, upload key, secrets, Console forms, 12 testers × 14 days, production). `docs/ANDROID.md`: how the app is built.
+**Why:** Keval: "do all we need to publish the game on playstore also add app build pipeline".
+**How:** Cloud sessions have no Android SDK and can't download Actions artifacts, so the app is verified by CI only (APK check + emulator logcat). Capacitor CLI 9 needs Node 24: locally used `npm i node-linux-x64@24`. Store screenshots: Playwright at 390×780 @3x with tips off and a seeded profile, raw shots in `store/raw/`, framed by `app/brand/make-store-art.cjs`. Stats/legal pages come from the stats PR (#4): privacy URL `https://kevaldhol24.github.io/isto/privacy.html`.
+**Result / feedback:** CI green on PR #3 (debug APK + unsigned AAB). `npm test` green.
+**Next:** Keval: Play Console account, upload key + GitHub secrets, confirm app ID, then the first internal test. Fill Data safety per `store/listing.md` depending on whether stats are on.
+
 ## 2026-12-12: Chess.com-style rating replaces levels
 **Phase:** G1 · **PR:** game-look
 **What:**

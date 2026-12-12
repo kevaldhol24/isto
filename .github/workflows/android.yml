@@ -171,6 +171,28 @@ jobs:
         with:
           path: out
           merge-multiple: true
+      - name: Write the smoke script
+        run: |
+          cat > out/smoke.sh <<'SH'
+          set -u
+          adb install -r out/*-debug.apk
+          adb logcat -c
+          adb shell am start -W -n com.kditlabs.ishto/.MainActivity
+          sleep 25
+          adb shell screencap -p /sdcard/smoke.png && adb pull /sdcard/smoke.png out/smoke.png || true
+          adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 && adb pull /sdcard/ui.xml out/ui.xml || true
+          adb logcat -d > out/logcat-full.txt || true
+          grep -E "Capacitor|chromium|AndroidRuntime" out/logcat-full.txt > out/logcat.txt || true
+          echo "---- app log ----"; tail -80 out/logcat.txt
+          fail=0
+          if grep -qE "E Capacitor/Console|Uncaught|FATAL EXCEPTION" out/logcat.txt; then echo "::error::JavaScript error or crash at start-up (see above)"; fail=1; fi
+          if [ -f out/ui.xml ]; then
+            if grep -q "Play the computer" out/ui.xml; then echo "Home screen is showing: OK"; else echo "::warning::Home screen text not found in the UI dump"; fi
+          fi
+          adb shell pidof com.kditlabs.ishto > /dev/null || { echo "::error::app is not running"; fail=1; }
+          exit $fail
+          SH
+
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -182,19 +204,15 @@ jobs:
           arch: x86_64
           target: google_apis
           disable-animations: true
-          script: |
-            adb install -r out/*-debug.apk
-            adb logcat -c
-            adb shell am start -n com.kditlabs.ishto/.MainActivity
-            sleep 20
-            adb exec-out screencap -p > out/smoke.png
-            adb logcat -d -s Capacitor/Console:* Capacitor:* chromium:* AndroidRuntime:E > out/logcat.txt || true
-            cat out/logcat.txt | tail -60
-            ! grep -E "E Capacitor/Console|Uncaught|FATAL EXCEPTION" out/logcat.txt
+          ram-size: 3072M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          # Each line runs on its own; keep them simple. smoke.sh does the checks.
+          script: bash out/smoke.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: smoke-test
           path: |
             out/smoke.png
+            out/ui.xml
             out/logcat.txt

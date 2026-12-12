@@ -8,7 +8,7 @@
 1. `docs/ROADMAP.md`: current status and what's next. Update it as you work.
 2. Top entries of `docs/DEVLOG.md` (newest first): what past sessions did and Keval's feedback.
 3. `docs/DECISIONS.md`: what's decided and why. Don't silently reverse a decision; add a new entry.
-4. As needed: `docs/RULES.md` (exact rules the engine implements), `docs/BOT.md` (bot design, measured strengths, difficulty system), `docs/TECH.md` (code map, commands, tests).
+4. As needed: `docs/ANDROID.md` (the Android app and its CI), `docs/PLAYSTORE.md` (Play Store steps and their status), `docs/RULES.md` (exact rules the engine implements), `docs/BOT.md` (bot design, measured strengths, difficulty system), `docs/TECH.md` (code map, commands, tests).
 
 ## How we work with Keval
 - Keval is a solo developer. He plays the builds and gives feedback; Claude does design, code, simulation and testing.
@@ -23,4 +23,5 @@
 - No dependencies and no build step unless there's a strong reason (the engine must drop into any client; Pages serves the repo as-is).
 - Retunable numbers go in `src/tuning.js` (and `tuning.json`), not as constants in code.
 - Visual changes: check phone portrait (360–390 wide) and desktop with headless Chromium screenshots before handing over.
-- Cloud sessions can only download from GitHub, npm and PyPI.
+- Cloud sessions can only download from GitHub, npm and PyPI. They can't build Android locally or download CI artifacts: check app changes through the Android CI run logs.
+- The game must keep working as a plain web page. App-only code goes in `game/native.js` and must be a no-op in browsers.
