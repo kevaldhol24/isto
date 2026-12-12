@@ -1,0 +1,14 @@
+{
+  "name": "ishto",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Ishto (Chowka Bara / Ashta Chamma) rules engine, bots and simulation",
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "arena": "node sim/arena.js",
+    "tune": "node sim/tune.js",
+    "calibrate": "node sim/calibrate.js"
+  },
+  "engines": { "node": ">=20" }
+}
