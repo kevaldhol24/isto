@@ -13,6 +13,11 @@ One entry per task or session, **newest at the top**. Append; never rewrite hist
 **Next:** what's left or next up
 ```
 
+## 2026-12-12: Every push to main publishes a downloadable APK
+**Phase:** P1 · **PR:** see below
+**What:** The Android workflow now creates a GitHub pre-release (`v<version>-preview.<build>`, debug APK + AAB) on every push to `main`, not only on tags or "Run workflow".
+**Why:** Keval found no APK/AAB under Releases: the release only happened on a manual run, which Claude can't start from a cloud session.
+**Next:** signing secrets, then a signed `v1.0.0`.
 ## 2026-12-12: Fix: the site was never deployed; Worker address now shows a status page
 **Phase:** launch · **PR:** ops-root
 **What:**
