@@ -188,7 +188,8 @@ jobs:
           grep -E "Capacitor|chromium|AndroidRuntime" out/logcat-full.txt > out/logcat.txt || true
           echo "---- app log ----"; tail -80 out/logcat.txt
           fail=0
-          if grep -qE "E Capacitor/Console|Uncaught|FATAL EXCEPTION" out/logcat.txt; then echo "::error::JavaScript error or crash at start-up (see above)"; fail=1; fi
+          # Network failures (offline, stats Worker not deployed yet) are not app bugs.
+          if grep -E "E Capacitor/Console|Uncaught|FATAL EXCEPTION" out/logcat.txt | grep -vqE "Failed to load resource|net::ERR_"; then echo "::error::JavaScript error or crash at start-up (see above)"; fail=1; fi
           if grep -q "\[ishto\] ready" out/logcat.txt; then echo "Game booted: OK"; else echo "::error::the game never logged '[ishto] ready'"; fail=1; fi
           adb shell pidof com.kditlabs.ishto > /dev/null || { echo "::error::app is not running"; fail=1; }
           exit $fail
