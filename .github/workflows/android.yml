@@ -57,6 +57,12 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+          # Cache Gradle downloads: without it every run fetches ~40 artifacts from Maven
+          # Central, which rate-limits (HTTP 429) busy runner IPs.
+          cache: gradle
+          cache-dependency-path: |
+            app/android/**/*.gradle
+            app/android/gradle/wrapper/gradle-wrapper.properties
 
       - name: Android SDK (preinstalled on the runner; add the platform Capacitor targets)
         run: |
