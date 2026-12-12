@@ -28,12 +28,33 @@ export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
     const origin = req.headers.get('Origin') ?? '';
-    if (url.pathname === '/') return new Response('Ishto ops\n');
+    // The dashboard lives on GitHub Pages (it shares ops/aggregate.js with the game repo); this Worker is its API.
+    if (url.pathname === '/admin' || url.pathname === '/admin/' || url.pathname === '/ops') return Response.redirect(DASHBOARD, 302);
+    if (url.pathname === '/') return statusPage(env);
     if (url.pathname === '/games' || url.pathname === '/forget' || url.pathname === '/config') return liveApi(req, env, url, origin);
     if (url.pathname.startsWith('/admin/api/')) return adminApi(req, env, url, origin);
     return new Response('Not found\n', { status: 404 });
   },
 } satisfies ExportedHandler<Env>;
+
+const DASHBOARD = 'https://kevaldhol24.github.io/isto/ops/';
+
+/** A human-readable page at the Worker's address: it's running, live tuning in use, and where the dashboard is. */
+async function statusPage(env: Env): Promise<Response> {
+  let live = 'none (the game uses tuning.json)';
+  try {
+    const c = (await ops(env).config()) as { v?: number; at?: string; note?: string } | null;
+    if (c?.v) live = `v${c.v} from ${String(c.at).slice(0, 16).replace('T', ' ')} UTC${c.note ? ` (${c.note.replace(/[<>&"]/g, '')})` : ''}`;
+  } catch { live = 'unknown'; }
+  const adminOn = !!env.ADMIN_KEY && env.ADMIN_KEY.length >= 16;
+  const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Ishto ops server</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#170a06;color:#f6ead6;font:16px/1.5 system-ui,sans-serif}main{max-width:520px;padding:28px}h1{color:#f3b53a;margin:0 0 6px}p{color:#d8c6b0}.ok{color:#6fdc95;font-weight:600}a.btn{display:inline-block;margin-top:14px;background:#f3b53a;color:#2a1406;padding:10px 18px;border-radius:10px;font-weight:700;text-decoration:none}code{background:#ffffff14;padding:1px 6px;border-radius:5px}</style></head>
+<body><main><h1>Ishto ops server</h1><p class="ok">● Running</p>
+<p>This address receives anonymous game stats from Ishto and serves live tuning. It has no pages of its own: the dashboard is on GitHub Pages and reads from here with your admin key.</p>
+<p>Live tuning in use: ${live}<br>Admin key set: ${adminOn ? 'yes' : 'no (add the ADMIN_KEY secret and redeploy)'}</p>
+<a class="btn" href="${DASHBOARD}">Open the ops dashboard</a></main></body></html>`;
+  return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
+}
 
 /** `/config` is read at every game start: kept a minute in this Worker instance, dropped on publish. */
 let configCache: { at: number; body: string } | null = null;
