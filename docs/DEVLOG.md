@@ -24,7 +24,7 @@ One entry per task or session, **newest at the top**. Append; never rewrite hist
 - `store/`: listing text, Data safety and content rating answers (`listing.md`), feature graphic, six framed 1080×1920 screenshots, release notes. `docs/PLAYSTORE.md`: Keval's step-by-step (account, upload key, secrets, Console forms, 12 testers × 14 days, production). `docs/ANDROID.md`: how the app is built.
 **Why:** Keval: "do all we need to publish the game on playstore also add app build pipeline".
 **How:** Cloud sessions have no Android SDK and can't download Actions artifacts, so the app is verified by CI only (APK check + emulator logcat). Capacitor CLI 9 needs Node 24: locally used `npm i node-linux-x64@24`. Store screenshots: Playwright at 390×780 @3x with tips off and a seeded profile, raw shots in `store/raw/`, framed by `app/brand/make-store-art.cjs`. Stats/legal pages come from the stats PR (#4): privacy URL `https://kevaldhol24.github.io/isto/privacy.html`.
-**Result / feedback:** CI green on PR #3 (debug APK + unsigned AAB). `npm test` green.
+**Result / feedback:** CI green on PR #3: debug APK + unsigned AAB (`com.kditlabs.ishto`, targetSdk 37, INTERNET + VIBRATE only), and the emulator smoke test (API 34) boots the game (`[ishto] ready on android`) with no JS errors. It first caught the blocked Pages tuning fetch (fixed). Hosted emulators crashed rendering WebView on API 35 with swiftshader; API 34 + swangle works. `npm test` 15/15. Not yet run on a real phone.
 **Next:** Keval: Play Console account, upload key + GitHub secrets, confirm app ID, then the first internal test. Fill Data safety per `store/listing.md` depending on whether stats are on.
 
 ## 2026-12-12: Chess.com-style rating replaces levels
