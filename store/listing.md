@@ -7,7 +7,7 @@ Everything for **Main store listing** and **App content** in Play Console. Chara
 - **Short description** (80): `The cowrie-shell race game of Gujarat. Chowka Bara and Ashta Chamma on your phone.` *(80 chars)*
 - **Category:** Game › Board
 - **Tags (pick up to 5):** Board, Strategy, Family, Casual, Offline
-- **Contact email:** your developer email (shown publicly)
+- **Contact email:** hello@kditlabs.com (shown publicly)
 - **Website:** https://kevaldhol24.github.io/isto/
 - **Privacy policy:** https://kevaldhol24.github.io/isto/privacy.html
 
