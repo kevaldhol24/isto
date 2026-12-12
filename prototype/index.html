@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ishto board game</title>
+<meta name="claude:search" content="A playable browser version of Ishto, the Gujarati race board game also known as Chowka Bara or Ashta Chamma. Two to four players, human or computer, throw four cowrie shells and race four pawns around a 5x5 cross-marked board to the centre. Warm turmeric board on a deep madder red ground, with animated shells and a live odds panel. Similar to Ludo or Pachisi.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Yatra+One&family=Hind+Vadodara:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#6a1220;--bg2:#561019;--panel:#7e1a2a;--line:#9c3043;--ink:#fbf1e1;--mute:#e9c9b8;--board:#e7a53b;--cell:#f0b850;--cellb:#5b1a0e;--x:#8e1b25;--acc:#46d3c1}
+:root[data-theme=light]{--bg:#8a1b2c;--bg2:#741726;--panel:#9a2536;--line:#b9475a}
+@media (prefers-color-scheme:light){:root:not([data-theme=dark]){--bg:#8a1b2c;--bg2:#741726;--panel:#9a2536;--line:#b9475a}}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);background-image:radial-gradient(circle at 20% 0%,#ffffff12 0,transparent 45%),repeating-radial-gradient(circle at 50% 50%,#00000010 0 2px,transparent 2px 22px);color:var(--ink);font:16px/1.55 "Hind Vadodara",system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px;padding:18px max(4vw,16px) 6px;max-width:1240px;margin:auto}
+h1{font:400 clamp(34px,5vw,48px)/1.05 "Yatra One",serif;margin:0;color:#ffe2a3}
+header p{margin:0;color:var(--mute)}
+header .sp{flex:1}
+button,select{font:inherit;font-size:16px;color:inherit}
+.btn{min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid #ffffff40;background:#ffffff14;cursor:pointer}
+.btn:hover{background:#ffffff24}
+.btn:focus-visible,select:focus-visible,.cell:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+main{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:24px;padding:8px max(4vw,16px) 28px;max-width:1240px;margin:auto;align-items:start}
+@media(max-width:820px){main{grid-template-columns:minmax(0,1fr)}}
+.wrap{background:#3b0a12;border-radius:18px;padding:clamp(10px,2vw,18px);box-shadow:0 18px 40px #0006,inset 0 0 0 2px #ffffff14}
+#board{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));aspect-ratio:1;background:var(--cellb);gap:3px;padding:3px;border-radius:8px;max-width:640px;margin:auto}
+.cell{position:relative;background:var(--cell);background-image:linear-gradient(135deg,#ffffff26,transparent 60%);display:flex;flex-wrap:wrap;align-content:center;justify-content:center;gap:2px;padding:4px;border-radius:3px;cursor:default;transition:box-shadow .15s}
+.cell.inner{background-color:#eaa944}
+.cell.home{background:#a32030;background-image:radial-gradient(circle,#c8394a,#8a1726)}
+.cell svg.x{position:absolute;inset:8%;width:84%;height:84%;pointer-events:none}
+.cell.can{cursor:pointer;box-shadow:inset 0 0 0 4px var(--acc),0 0 16px var(--acc);z-index:2}
+.cell.dest{box-shadow:inset 0 0 0 4px #fff;z-index:2}
+.cell.dest::after{content:"";position:absolute;inset:30%;border-radius:50%;border:3px dashed #fff8}
+.cell.last{background-color:#f7cd72}
+.cell.locked{filter:saturate(.45) brightness(.92)}
+.cell .n{position:absolute;left:4px;top:1px;font-size:13px;font-weight:700;color:#5b1a0e;opacity:.75}
+.cell .lbl{position:absolute;bottom:3px;left:0;right:0;text-align:center;font-size:13px;color:#ffd9a0;font-weight:600}
+.pawn{position:relative;z-index:1;width:clamp(18px,4.2vw,30px);aspect-ratio:1;border-radius:50% 50% 46% 46%;background:radial-gradient(circle at 35% 28%,#fff9 0 10%,var(--c) 42%);box-shadow:0 3px 0 #0005,inset 0 -3px 4px #0004;border:2px solid #0006;display:grid;place-items:center;font-size:13px;font-weight:700;color:var(--k);line-height:1}
+.pawn.big{width:clamp(22px,5vw,36px)}
+.cell.can .pawn.mine{animation:bob 1s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-4px)}}
+aside{display:grid;gap:16px}
+.card{background:var(--panel);border-radius:14px;padding:16px;box-shadow:inset 0 0 0 1px #ffffff1c}
+.card h2{font:600 18px/1.2 "Hind Vadodara",sans-serif;margin:0 0 10px;color:#ffe2a3}
+#turn{display:flex;align-items:center;gap:12px;font-size:18px;font-weight:600;line-height:1.3}
+.dot{flex:none;width:22px;height:22px;border-radius:50%;background:var(--c);border:2px solid #0005;box-shadow:inset 0 -2px 3px #0004}
+#tray{position:relative;display:flex;justify-content:center;align-items:center;gap:clamp(8px,2vw,18px);height:150px;margin:12px 0;border-radius:50%/42%;background:radial-gradient(ellipse at 50% 40%,#c98a4a,#8b5326 70%,#6a3c19);box-shadow:inset 0 6px 18px #0007,0 2px 0 #ffffff22;cursor:pointer}
+#tray::before{content:"";position:absolute;inset:10px;border-radius:inherit;background:repeating-linear-gradient(45deg,#0000 0 6px,#00000014 6px 8px),repeating-linear-gradient(-45deg,#0000 0 6px,#00000014 6px 8px)}
+.shell{position:relative;width:46px;height:64px;transform:rotate(var(--a,0deg));filter:drop-shadow(0 4px 2px #0006)}
+.shell svg{width:100%;height:100%}
+.shell.roll{animation:tumble var(--d,.9s) cubic-bezier(.3,.7,.4,1)}
+@keyframes tumble{0%{transform:translateY(0) rotate(0)}30%{transform:translateY(-38px) rotate(300deg) scale(1.12)}65%{transform:translateY(-6px) rotate(560deg)}80%{transform:translateY(-12px) rotate(640deg)}100%{transform:translateY(0) rotate(calc(720deg + var(--a,0deg)))}}
+#result{display:flex;align-items:center;gap:14px;min-height:64px}
+#rnum{font:400 52px/1 "Yatra One",serif;color:#ffe2a3;min-width:44px;text-align:center}
+#rtxt{color:var(--mute);line-height:1.35}
+#throw{width:100%;min-height:52px;font-size:18px;font-weight:700;background:var(--acc);color:#0b2b28;border:0}
+#throw:disabled{background:#ffffff22;color:#ffffff88;cursor:default}
+#players{display:grid;gap:8px}
+.pl{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:#00000022}
+.pl.on{background:#ffffff1c;box-shadow:inset 0 0 0 2px var(--acc)}
+.pl b{font-weight:600}
+.pl .tag{font-size:13px;color:var(--mute)}
+.pl .hm{margin-left:auto;display:flex;gap:3px}
+.pl .hm i{width:11px;height:11px;border-radius:50%;border:2px solid var(--c);display:block}
+.pl .hm i.f{background:var(--c)}
+.odds{display:grid;gap:6px}
+.orow{display:grid;grid-template-columns:2.4em minmax(0,1fr) 7.5em;gap:8px;align-items:center;font-size:14px}
+.orow b{font:400 20px/1 "Yatra One",serif;color:#ffe2a3;text-align:center}
+.bar{position:relative;height:20px;background:#00000030;border-radius:5px;overflow:hidden}
+.bar span{position:absolute;left:0;top:0;bottom:0;background:#ffe2a3;border-radius:5px}
+.bar em{position:absolute;left:0;top:13px;bottom:0;background:var(--acc)}
+.orow small{font-size:13px;color:var(--mute);text-align:right}
+.key{font-size:13px;color:var(--mute);margin-top:8px;display:flex;gap:14px;flex-wrap:wrap}
+.key i{display:inline-block;width:12px;height:8px;border-radius:2px;margin-right:5px;vertical-align:middle}
+.seg{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.seg button{min-height:40px;padding:6px 12px;border-radius:999px;border:1px solid #ffffff40;background:transparent;cursor:pointer;font-size:15px}
+.seg button[aria-pressed=true]{background:#ffe2a3;color:#4a0f18;border-color:#ffe2a3;font-weight:600}
+#log{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:15px;max-height:180px;overflow:auto}
+#log li{display:flex;gap:8px;align-items:baseline}
+#log .dot{width:11px;height:11px;border-width:1px;transform:translateY(1px)}
+.rules{max-width:1240px;margin:auto;padding:0 max(4vw,16px) 40px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
+.rules ul{margin:0;padding-left:1.1em}
+.rules li{margin:4px 0}
+.house{background:var(--bg2)}
+#ov{position:fixed;inset:0;background:#000a;display:none;place-items:center;padding:16px;z-index:10}
+#ov.show{display:grid}
+#ov .card{width:min(460px,100%);max-height:100%;overflow:auto;background:#6a1220;box-shadow:0 20px 60px #000a,inset 0 0 0 1px #ffffff30}
+.srow{display:flex;align-items:center;gap:10px;margin:8px 0}
+.srow label{flex:1}
+select{min-height:44px;border-radius:8px;border:1px solid #ffffff40;background:#3b0a12;padding:6px 10px}
+.chk{display:flex;gap:10px;align-items:flex-start;margin:12px 0}
+.chk input{width:22px;height:22px;margin-top:2px;accent-color:var(--acc)}
+.err{color:#ffd36b;font-size:14px;min-height:1.2em}
+#win{position:absolute;inset:0;display:none;place-items:center;background:#3b0a12cc;border-radius:18px;text-align:center;padding:20px}
+#win.show{display:grid}
+#win h2{font:400 clamp(30px,5vw,44px)/1.1 "Yatra One",serif;color:#ffe2a3;margin:0 0 8px}
+.bwrap{position:relative}
+.tools{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:12px}
+@media (prefers-reduced-motion:reduce){.shell.roll,.cell.can .pawn.mine{animation:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Ishto</h1>
+  <p>Chowka Bara · Ashta Chamma</p>
+  <span class="sp"></span>
+  <button class="btn" id="newBtn" type="button">New game</button>
+</header>
+
+<main>
+  <section class="wrap bwrap" aria-label="Board">
+    <div id="board"></div>
+    <div class="tools">
+      <button class="btn" id="routeBtn" type="button" aria-pressed="false">Show my route</button>
+    </div>
+    <div id="win" role="dialog" aria-live="polite"><div><h2 id="wtxt">Winner</h2><p id="wsub"></p><button class="btn" id="again" type="button">Play again</button></div></div>
+  </section>
+
+  <aside>
+    <div class="card">
+      <div id="turn"><span class="dot"></span><span>…</span></div>
+      <div id="tray" role="button" tabindex="0" aria-label="Throw the shells"></div>
+      <div id="result"><div id="rnum">–</div><div id="rtxt">Throw the four shells. Count the ones that land mouth up.</div></div>
+      <button class="btn" id="throw" type="button">Throw shells</button>
+    </div>
+    <div class="card"><h2>Players</h2><div id="players"></div></div>
+    <div class="card">
+      <h2>Shell odds</h2>
+      <div class="seg" role="group" aria-label="Shell bias">
+        <button type="button" id="p40" aria-pressed="true">Realistic shells (p = 0.4)</button>
+        <button type="button" id="p50" aria-pressed="false">Fair (p = 0.5)</button>
+      </div>
+      <div class="odds" id="odds"></div>
+      <div class="key"><span><i style="background:#ffe2a3"></i>Expected</span><span><i style="background:var(--acc)"></i>Thrown this game</span><span id="nthrows"></span></div>
+    </div>
+    <div class="card"><h2>What happened</h2><ul id="log"></ul></div>
+  </aside>
+</main>
+
+<section class="rules">
+  <div class="card">
+    <h2>How to play</h2>
+    <ul>
+      <li>Throw four cowrie shells and count how many land mouth up. One to four up moves that many squares. None up is an <b>8</b>.</li>
+      <li>A 4 or an 8 earns another throw. So does capturing a pawn.</li>
+      <li>Every pawn starts on its player's crossed square at the middle of an edge, runs anticlockwise round the outer ring, then turns inward and winds the inner ring the other way to the home square in the centre.</li>
+      <li>Land on an opponent's pawn on a plain square to capture it and send it back to its start. Crossed squares are safe, and pawns of any colour can share them.</li>
+      <li>First player to bring all four pawns home wins.</li>
+    </ul>
+  </div>
+  <div class="card house">
+    <h2>House rules in this version</h2>
+    <ul>
+      <li>You must capture at least one pawn before any of your pawns may enter the inner ring (can be switched off in New game).</li>
+      <li>Reaching home needs the exact count. A throw with no legal move is lost, but a 4 or 8 still gives the extra throw.</li>
+      <li>Landing on a plain square captures every opposing pawn there. There are no blocking pairs.</li>
+      <li>Each shell lands mouth up with chance p. Real cowries sit more steadily on their rounded back, so 0.4 is the default; a 2 and a 1 come up most, a 4 is rare.</li>
+    </ul>
+  </div>
+</section>
+
+<div id="ov" role="dialog" aria-modal="true" aria-labelledby="ovh">
+  <div class="card">
+    <h2 id="ovh">New game</h2>
+    <div id="seats"></div>
+    <label class="chk"><input type="checkbox" id="killRule" checked><span>Need a capture before entering the inner ring</span></label>
+    <div class="srow"><label for="speed">Computer speed</label><select id="speed"><option value="1">Relaxed</option><option value="0.5" selected>Normal</option><option value="0.2">Fast</option></select></div>
+    <div class="err" id="err"></div>
+    <div class="tools" style="justify-content:flex-end"><button class="btn" id="cancel" type="button">Cancel</button><button class="btn" id="start" type="button" style="background:var(--acc);color:#0b2b28;border:0;font-weight:700">Start</button></div>
+  </div>
+</div>
+
+<script>
+{
+const SEATS=[{name:'Indigo',c:'#3047d0',k:'#fff',where:'bottom'},{name:'Emerald',c:'#13905f',k:'#fff',where:'left'},{name:'Charcoal',c:'#2b2b30',k:'#fff',where:'top'},{name:'Ivory',c:'#f7f1e3',k:'#4a1a10',where:'right'}];
+const OUT=[[4,2],[4,3],[4,4],[3,4],[2,4],[1,4],[0,4],[0,3],[0,2],[0,1],[0,0],[1,0],[2,0],[3,0],[4,0],[4,1]];
+const INN=[[3,1],[2,1],[1,1],[1,2],[1,3],[2,3],[3,3],[3,2]];
+const BASE=[...OUT,...INN,[2,2]];
+const HOME=24,RING=15;
+const rot=([r,c])=>[c,4-r];
+const PATHS=[0,1,2,3].map(s=>BASE.map(rc=>{let x=rc;for(let i=0;i<s;i++)x=rot(x);return x[0]*5+x[1]}));
+const SAFE=new Set([22,10,2,14,12]);
+const INNER=new Set([6,7,8,11,13,16,17,18]);
+const VALS=[1,2,3,4,8];
+const BIN=[1,4,6,4,1];
+const odds=p=>{const o={};for(let k=0;k<=4;k++)o[k||8]=BIN[k]*p**k*(1-p)**(4-k);return o};
+const $=id=>document.getElementById(id);
+
+let S=null,busy=false,gen=0,route=false;
+const later=(fn,ms)=>{const g=gen;setTimeout(()=>{if(g===gen)fn()},ms)};
+const delay=()=>900*(S?.cfg.speed??0.5);
+const nm=pl=>SEATS[pl.seat].name;
+const who=pl=>pl.ai?'computer':(S.players.filter(x=>!x.ai).length===1?'you':'human');
+
+function loadCfg(){try{const c=JSON.parse(localStorage.getItem('ishto-cfg'));if(c&&c.seats)return c}catch(e){}return{seats:['h','off','c','off'],p:0.4,kill:true,speed:0.5}}
+function saveCfg(c){try{localStorage.setItem('ishto-cfg',JSON.stringify(c))}catch(e){}}
+
+function log(pl,t){S.log.unshift({s:pl?pl.seat:-1,t});S.log.length=Math.min(S.log.length,30)}
+
+function newGame(cfg){
+  gen++;busy=false;
+  const players=cfg.seats.map((t,s)=>t==='off'?null:{seat:s,ai:t==='c',pos:[0,0,0,0],kills:0}).filter(Boolean);
+  S={cfg,players,cur:0,phase:'throw',roll:null,shells:[true,false,true,false],legal:[],log:[],stats:{1:0,2:0,3:0,4:0,8:0},throws:0,winner:null,last:null};
+  log(null,'New game. '+players.map(p=>nm(p)+' ('+(p.ai?'computer':'human')+')').join(', ')+'.');
+  $('win').classList.remove('show');
+  render();tick();
+}
+
+function legal(pl,n){
+  const out=[];
+  pl.pos.forEach((p,i)=>{if(p>=HOME)return;const t=p+n;if(t>HOME)return;if(S.cfg.kill&&!pl.kills&&t>RING)return;out.push(i)});
+  return out;
+}
+
+function doThrow(){
+  if(!S||S.phase!=='throw'||busy)return;
+  const sh=[0,1,2,3].map(()=>Math.random()<S.cfg.p);
+  const up=sh.filter(Boolean).length,n=up||8;
+  busy=true;render();
+  animate(sh,()=>{
+    busy=false;S.shells=sh;S.roll=n;S.stats[n]++;S.throws++;
+    const pl=S.players[S.cur];
+    log(pl,nm(pl)+' threw '+n+(n===8?' (no shells up)':'')+'.');
+    const L=legal(pl,n);
+    if(!L.length){
+      log(pl,'No pawn can move '+n+'.');
+      S.legal=[];
+      return endTurn(n===4||n===8);
+    }
+    S.legal=L;S.phase='move';render();
+    const uniq=new Set(L.map(i=>pl.pos[i]));
+    if(pl.ai)later(()=>move(aiPick(pl,n,L)),delay()+200);
+    else if(uniq.size===1)later(()=>move(L[0]),550);
+  });
+}
+
+function move(i){
+  if(!S||S.phase!=='move'||!S.legal.includes(i))return;
+  const pl=S.players[S.cur],n=S.roll,from=pl.pos[i],to=from+n;
+  pl.pos[i]=to;let cap=0;
+  if(to<HOME){
+    const cell=PATHS[pl.seat][to];
+    if(!SAFE.has(cell))S.players.forEach(o=>{if(o===pl)return;o.pos.forEach((q,j)=>{if(q>0&&q<HOME&&PATHS[o.seat][q]===cell){o.pos[j]=0;cap++;log(pl,nm(pl)+' captured a '+nm(o)+' pawn!')}})});
+    S.last=cell;
+  }else{S.last=12;log(pl,nm(pl)+' brought a pawn home ('+pl.pos.filter(q=>q===HOME).length+' of 4).')}
+  if(cap)pl.kills+=cap;
+  S.legal=[];
+  if(pl.pos.every(q=>q===HOME)){S.phase='over';S.winner=S.cur;log(pl,nm(pl)+' wins!');render();return}
+  const again=n===4||n===8||cap>0;
+  if(again)log(pl,nm(pl)+' throws again'+(cap?' for the capture':'')+'.');
+  endTurn(again);
+}
+
+function endTurn(again){
+  if(!again)S.cur=(S.cur+1)%S.players.length;
+  S.phase='throw';render();tick();
+}
+function tick(){if(S.phase==='throw'&&S.players[S.cur].ai)later(doThrow,delay())}
+
+function threat(pl,cell){
+  if(SAFE.has(cell))return 0;
+  const o=odds(S.cfg.p);let r=0;
+  S.players.forEach(op=>{if(op===pl)return;op.pos.forEach(q=>{if(q>=HOME)return;for(const n of VALS){const t=q+n;if(t>HOME)continue;if(S.cfg.kill&&!op.kills&&t>RING)continue;if(PATHS[op.seat][t]===cell)r+=o[n]}})});
+  return Math.min(r,1);
+}
+function aiPick(pl,n,L){
+  let best=L[0],bs=-1e9;
+  for(const i of L){
+    const f=pl.pos[i],t=f+n;let s=t*2;
+    if(t===HOME)s+=60;
+    else{
+      const cell=PATHS[pl.seat][t];
+      if(!SAFE.has(cell))S.players.forEach(o=>{if(o===pl)return;o.pos.forEach(q=>{if(q>0&&q<HOME&&PATHS[o.seat][q]===cell)s+=45+q*2})});
+      s-=threat(pl,cell)*(25+t*2);
+      if(SAFE.has(cell))s+=6;
+    }
+    if(f>0&&f<HOME)s+=threat(pl,PATHS[pl.seat][f])*(25+f*2);
+    s+=Math.random()*2;
+    if(s>bs){bs=s;best=i}
+  }
+  return best;
+}
+
+/* ---------- shells ---------- */
+const SH_UP='<svg viewBox="0 0 60 84" aria-hidden="true"><ellipse cx="30" cy="42" rx="26" ry="38" fill="#f4ecd8" stroke="#8a6a44" stroke-width="2"/><ellipse cx="30" cy="42" rx="18" ry="31" fill="#e6d8b8"/><path d="M30 9C23 30 23 54 30 75C37 54 37 30 30 9Z" fill="#3a2414"/>'+[18,25,32,39,46,53,60,67].map(y=>'<path d="M'+(y<40?27:26)+' '+y+'h-6M'+(y<40?33:34)+' '+y+'h6" stroke="#9a7a52" stroke-width="2.4" stroke-linecap="round"/>').join('')+'</svg>';
+const SH_DN='<svg viewBox="0 0 60 84" aria-hidden="true"><defs><radialGradient id="cg" cx=".38" cy=".3" r=".8"><stop offset="0" stop-color="#fff6e2"/><stop offset=".55" stop-color="#e2c48e"/><stop offset="1" stop-color="#a87a45"/></radialGradient></defs><ellipse cx="30" cy="42" rx="26" ry="38" fill="url(#cg)" stroke="#8a6a44" stroke-width="2"/>'+[[22,26,3],[36,22,2.4],[40,40,3],[20,48,2.6],[33,58,3.2],[26,66,2],[42,56,2]].map(([x,y,r])=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="#b88a52" opacity=".55"/>').join('')+'<path d="M30 6C38 30 38 56 30 78" stroke="#fff8" stroke-width="2" fill="none"/><ellipse cx="22" cy="24" rx="6" ry="10" fill="#fff" opacity=".45"/></svg>';
+const tray=$('tray');
+tray.innerHTML=[0,1,2,3].map(i=>'<div class="shell" id="sh'+i+'"></div>').join('');
+const shellEls=[0,1,2,3].map(i=>$('sh'+i));
+const angles=[-14,9,-6,16];
+function drawShells(sh){shellEls.forEach((e,i)=>{e.innerHTML=sh[i]?SH_UP:SH_DN;e.style.setProperty('--a',angles[i]+'deg');e.title=sh[i]?'Mouth up':'Mouth down'})}
+function animate(sh,done){
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const fast=S.players[S.cur].ai&&S.cfg.speed<0.3;
+  const dur=reduce?150:fast?450:950;
+  shellEls.forEach((e,i)=>{angles[i]=Math.round(Math.random()*50-25);e.style.setProperty('--d',(dur*(0.8+Math.random()*0.25))+'ms');e.classList.remove('roll');void e.offsetWidth;if(!reduce)e.classList.add('roll')});
+  const flick=reduce?null:setInterval(()=>shellEls.forEach(e=>e.innerHTML=Math.random()<.5?SH_UP:SH_DN),85);
+  $('rnum').textContent='…';$('rtxt').textContent='The shells are tumbling…';
+  const g=gen;
+  setTimeout(()=>{if(flick)clearInterval(flick);if(g!==gen)return;drawShells(sh);done()},dur);
+}
+
+/* ---------- render ---------- */
+const board=$('board');
+board.innerHTML=Array.from({length:25},(_,i)=>'<div class="cell'+(i===12?' home':'')+(INNER.has(i)?' inner':'')+'" data-i="'+i+'"></div>').join('');
+const cells=[...board.children];
+const X='<svg class="x" viewBox="0 0 100 100" aria-hidden="true"><path d="M8 8L92 92M92 8L8 92" stroke="#8e1b25" stroke-width="7" stroke-linecap="round" opacity=".8"/></svg>';
+const XH='<svg class="x" viewBox="0 0 100 100" aria-hidden="true"><path d="M8 8L92 92M92 8L8 92" stroke="#ffd9a0" stroke-width="5" stroke-linecap="round" opacity=".55"/></svg>';
+const pawnHTML=(seat,count,mine,big)=>'<span class="pawn'+(mine?' mine':'')+(big?' big':'')+'" style="--c:'+SEATS[seat].c+';--k:'+SEATS[seat].k+'" title="'+SEATS[seat].name+(count>1?' × '+count:'')+'">'+(count>1?count:'')+'</span>';
+
+function render(){
+  const cur=S.players[S.cur];
+  const canCells=new Map();
+  if(S.phase==='move'&&!cur.ai)S.legal.forEach(i=>{const c=PATHS[cur.seat][cur.pos[i]];if(!canCells.has(c))canCells.set(c,i)});
+  const locked=S.cfg.kill&&!cur.kills;
+  cells.forEach((el,ci)=>{
+    let h=SAFE.has(ci)?(ci===12?XH:X):'';
+    if(route){const k=PATHS[cur.seat].indexOf(ci);if(k>0&&ci!==12)h+='<span class="n">'+k+'</span>'}
+    if(ci===12){
+      S.players.forEach(p=>{const f=p.pos.filter(q=>q===HOME).length;if(f)h+=pawnHTML(p.seat,f,false,false)});
+      h+='<span class="lbl">Home</span>';
+    }else{
+      S.players.forEach(p=>{const cnt=p.pos.filter(q=>q<HOME&&PATHS[p.seat][q]===ci).length;if(cnt)h+=pawnHTML(p.seat,cnt,p===cur&&canCells.has(ci),true)});
+    }
+    el.innerHTML=h;
+    el.classList.toggle('can',canCells.has(ci));
+    el.classList.toggle('last',S.last===ci&&ci!==12);
+    el.classList.toggle('locked',locked&&INNER.has(ci));
+    el.classList.remove('dest');
+    el.tabIndex=canCells.has(ci)?0:-1;
+    el.setAttribute('aria-label',canCells.has(ci)?'Move a pawn from here':'');
+  });
+  board.dataset.can=JSON.stringify([...canCells]);
+
+  const t=$('turn');t.firstElementChild.style.setProperty('--c',SEATS[cur.seat].c);
+  let msg;
+  if(S.phase==='over'){const w=S.players[S.winner];msg=nm(w)+' wins!';$('wtxt').textContent=nm(w)+' wins';$('wsub').textContent=(w.ai?'The computer':who(w)==='you'?'You':nm(w))+' brought all four pawns home.';$('win').classList.add('show')}
+  else if(busy)msg=nm(cur)+' is throwing…';
+  else if(S.phase==='throw')msg=cur.ai?nm(cur)+' (computer) to throw':nm(cur)+(who(cur)==='you'?', your throw':' to throw');
+  else msg=cur.ai?nm(cur)+' is choosing a pawn…':'Tap a glowing pawn to move it '+S.roll;
+  t.lastElementChild.textContent=msg;
+  const humanThrow=S.phase==='throw'&&!cur.ai&&!busy;
+  $('throw').disabled=!humanThrow;
+  tray.style.cursor=humanThrow?'pointer':'default';
+
+  if(!busy){
+    if(S.roll){$('rnum').textContent=S.roll;const up=S.shells.filter(Boolean).length;$('rtxt').textContent=(up?up+' mouth up':'All four mouth down, so it counts as 8')+(S.roll===4||S.roll===8?'. Extra throw.':'.')}
+    drawShells(S.shells);
+  }
+
+  $('players').innerHTML=S.players.map((p,i)=>{const f=p.pos.filter(q=>q===HOME).length;
+    const st=S.cfg.kill?(p.kills?'inner ring open':'needs a capture'):'';
+    return '<div class="pl'+(i===S.cur&&S.phase!=='over'?' on':'')+'" style="--c:'+SEATS[p.seat].c+'"><span class="dot"></span><div><b>'+nm(p)+'</b> <span class="tag">'+who(p)+' · '+SEATS[p.seat].where+(st?' · '+st:'')+'</span></div><span class="hm" aria-label="'+f+' of 4 home">'+[0,1,2,3].map(k=>'<i class="'+(k<f?'f':'')+'"></i>').join('')+'</span></div>'}).join('');
+
+  const o=odds(S.cfg.p),T=S.throws;
+  $('odds').innerHTML=VALS.map(v=>{const e=o[v]*100,ob=T?S.stats[v]/T*100:0;const up=v===8?0:v;
+    return '<div class="orow"><b>'+v+'</b><div class="bar" title="'+up+' up"><span style="width:'+e.toFixed(1)+'%"></span><em style="width:'+ob.toFixed(1)+'%"></em></div><small>'+e.toFixed(1)+'% · '+(T?ob.toFixed(0)+'%':'–')+'</small></div>'}).join('');
+  $('nthrows').textContent=T+' throw'+(T===1?'':'s');
+  $('p40').setAttribute('aria-pressed',S.cfg.p===0.4);$('p50').setAttribute('aria-pressed',S.cfg.p===0.5);
+
+  $('log').innerHTML=S.log.slice(0,12).map(e=>{const li=document.createElement('li');if(e.s>=0){const d=document.createElement('span');d.className='dot';d.style.setProperty('--c',SEATS[e.s].c);li.append(d)}li.append(document.createTextNode(e.t));return li.outerHTML}).join('');
+  $('routeBtn').setAttribute('aria-pressed',route);
+}
+
+/* ---------- input ---------- */
+function cellMove(el){
+  const m=new Map(JSON.parse(board.dataset.can||'[]'));const ci=+el.dataset.i;
+  if(m.has(ci))move(m.get(ci));
+}
+board.addEventListener('click',e=>{const el=e.target.closest('.cell');if(el)cellMove(el)});
+board.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){const el=e.target.closest('.cell');if(el){e.preventDefault();cellMove(el)}}});
+board.addEventListener('mouseover',e=>{
+  const el=e.target.closest('.cell');cells.forEach(c=>c.classList.remove('dest'));
+  if(!el||!el.classList.contains('can'))return;
+  const m=new Map(JSON.parse(board.dataset.can||'[]'));const i=m.get(+el.dataset.i);const pl=S.players[S.cur];
+  const to=pl.pos[i]+S.roll;cells[PATHS[pl.seat][to]].classList.add('dest');
+});
+board.addEventListener('mouseleave',()=>cells.forEach(c=>c.classList.remove('dest')));
+$('throw').addEventListener('click',doThrow);
+const trayGo=()=>{const c=S.players[S.cur];if(!c.ai)doThrow()};
+tray.addEventListener('click',trayGo);
+tray.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();trayGo()}});
+document.addEventListener('keydown',e=>{if(e.key===' '&&e.target===document.body){e.preventDefault();trayGo()}});
+$('routeBtn').addEventListener('click',()=>{route=!route;render()});
+const setP=p=>{S.cfg.p=p;saveCfg(S.cfg);log(null,'Shells set to '+(p===0.4?'realistic (p = 0.4)':'fair (p = 0.5)')+'.');render()};
+$('p40').addEventListener('click',()=>setP(0.4));
+$('p50').addEventListener('click',()=>setP(0.5));
+
+/* ---------- setup dialog ---------- */
+$('seats').innerHTML=SEATS.map((s,i)=>'<div class="srow"><span class="dot" style="--c:'+s.c+'"></span><label for="seat'+i+'">'+s.name+' <span style="color:var(--mute);font-size:14px">('+s.where+')</span></label><select id="seat'+i+'"><option value="h">Human</option><option value="c">Computer</option><option value="off">Not playing</option></select></div>').join('');
+function openSetup(){
+  const c=S.cfg;c.seats.forEach((v,i)=>$('seat'+i).value=v);$('killRule').checked=c.kill;$('speed').value=String(c.speed);$('err').textContent='';
+  $('ov').classList.add('show');$('start').focus();
+}
+$('newBtn').addEventListener('click',openSetup);
+$('again').addEventListener('click',openSetup);
+$('cancel').addEventListener('click',()=>$('ov').classList.remove('show'));
+$('ov').addEventListener('keydown',e=>{if(e.key==='Escape')$('ov').classList.remove('show')});
+$('start').addEventListener('click',()=>{
+  const seats=[0,1,2,3].map(i=>$('seat'+i).value);
+  if(seats.filter(v=>v!=='off').length<2){$('err').textContent='Pick at least two players.';return}
+  const cfg={seats,p:S.cfg.p,kill:$('killRule').checked,speed:+$('speed').value};
+  saveCfg(cfg);$('ov').classList.remove('show');newGame(cfg);
+});
+
+window.__ishto={get S(){return S},PATHS,SAFE,legal,newGame,doThrow,move};
+
+function start(data){
+  const d=data&&data.S;
+  if(d&&d.players&&d.cfg){S=d;S.phase=S.phase==='over'?'over':S.phase;busy=false;render();
+    if(S.phase==='move'&&S.players[S.cur].ai)later(()=>move(aiPick(S.players[S.cur],S.roll,S.legal)),delay());else if(S.phase!=='over')tick();}
+  else newGame(loadCfg());
+}
+window.claude?.hot?.snapshot?.(()=>({S}));
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>

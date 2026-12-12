@@ -1,0 +1,82 @@
+gen 0: new champion (53.6% vs old)
+  top score 0.5417 mean [1.00, 7.15, 0.73, 1.61, -0.89, 0.60, -0.99, 14.43, -0.36]
+gen 1: new champion (57.3% vs old)
+  top score 0.5969 mean [1.00, 7.34, -1.01, 1.27, -1.01, 0.51, -1.07, 15.42, -0.34]
+gen 2: kept champion (challenger 49.5%)
+  top score 0.5430 mean [1.00, 7.13, -1.23, 1.04, -0.85, 0.72, -0.97, 17.19, 0.01]
+gen 3: kept champion (challenger 49.9%)
+  top score 0.5410 mean [1.00, 7.06, -1.26, 1.07, -0.91, 0.51, -1.24, 18.07, -0.06]
+gen 4: kept champion (challenger 49.5%)
+  top score 0.5376 mean [1.00, 7.46, -0.74, 0.89, -0.98, 0.59, -1.47, 17.26, 0.11]
+gen 5: kept champion (challenger 49.7%)
+  top score 0.5413 mean [1.00, 7.37, -0.46, 0.77, -1.03, 0.80, -1.65, 19.08, 0.06]
+gen 6: kept champion (challenger 49.9%)
+  top score 0.5467 mean [1.00, 5.91, -0.27, 0.74, -1.12, 0.75, -1.63, 21.27, 0.10]
+gen 7: kept champion (challenger 50.3%)
+  top score 0.5464 mean [1.00, 6.31, -0.32, 0.67, -0.87, 0.74, -1.64, 20.53, 0.13]
+gen 8: kept champion (challenger 50.6%)
+  top score 0.5488 mean [1.00, 6.49, -0.31, 0.68, -0.88, 0.71, -1.61, 21.34, 0.07]
+gen 9: kept champion (challenger 49.7%)
+  top score 0.5457 mean [1.00, 6.41, -0.35, 0.75, -0.96, 0.63, -1.58, 21.97, 0.09]
+gen 10: kept champion (challenger 49.8%)
+  top score 0.5454 mean [1.00, 5.76, -0.35, 0.78, -0.90, 0.52, -1.67, 25.15, 0.18]
+gen 11: kept champion (challenger 50.1%)
+  top score 0.5483 mean [1.00, 6.56, -0.40, 0.85, -0.91, 0.63, -1.58, 27.64, 0.19]
+gen 12: kept champion (challenger 49.8%)
+  top score 0.5455 mean [1.00, 6.86, -0.42, 0.90, -0.99, 0.65, -1.60, 25.73, 0.18]
+gen 13: kept champion (challenger 50.0%)
+  top score 0.5475 mean [1.00, 5.85, -0.42, 0.86, -0.98, 0.62, -1.66, 22.36, 0.11]
+gen 14: kept champion (challenger 50.1%)
+  top score 0.5472 mean [1.00, 6.28, -0.42, 0.89, -0.96, 0.64, -1.67, 25.70, 0.11]
+gen 15: kept champion (challenger 50.1%)
+  top score 0.5469 mean [1.00, 5.70, -0.44, 0.87, -0.96, 0.67, -1.67, 25.55, 0.14]
+gen 16: kept champion (challenger 49.7%)
+  top score 0.5473 mean [1.00, 4.86, -0.57, 0.93, -0.96, 0.64, -1.64, 27.34, 0.15]
+gen 17: kept champion (challenger 49.6%)
+  top score 0.5465 mean [1.00, 4.17, -0.54, 0.95, -1.00, 0.62, -1.68, 26.97, 0.15]
+gen 18: kept champion (challenger 49.8%)
+  top score 0.5476 mean [1.00, 4.15, -0.58, 0.96, -1.00, 0.62, -1.70, 25.91, 0.15]
+gen 19: kept champion (challenger 49.6%)
+  top score 0.5481 mean [1.00, 3.85, -0.59, 1.05, -1.01, 0.68, -1.65, 23.39, 0.12]
+gen 20: kept champion (challenger 50.0%)
+  top score 0.5501 mean [1.00, 3.59, -0.64, 1.06, -1.01, 0.66, -1.63, 24.07, 0.11]
+gen 21: kept champion (challenger 49.8%)
+  top score 0.5473 mean [1.00, 3.51, -0.64, 1.04, -0.97, 0.69, -1.60, 21.12, 0.09]
+gen 22: kept champion (challenger 49.9%)
+  top score 0.5493 mean [1.00, 3.31, -0.67, 1.03, -0.96, 0.73, -1.62, 22.16, 0.11]
+gen 23: kept champion (challenger 50.2%)
+  top score 0.5492 mean [1.00, 2.58, -0.68, 1.06, -1.00, 0.74, -1.69, 20.71, 0.10]
+gen 24: kept champion (challenger 49.9%)
+  top score 0.5500 mean [1.00, 2.50, -0.67, 1.04, -0.97, 0.72, -1.70, 22.59, 0.10]
+gen 25: kept champion (challenger 50.1%)
+  top score 0.5492 mean [1.00, 2.33, -0.67, 1.09, -0.94, 0.73, -1.71, 21.58, 0.13]
+gen 26: kept champion (challenger 50.0%)
+  top score 0.5520 mean [1.00, 2.00, -0.68, 1.06, -0.95, 0.73, -1.70, 19.90, 0.14]
+gen 27: kept champion (challenger 50.0%)
+  top score 0.5499 mean [1.00, 1.53, -0.66, 1.03, -0.98, 0.75, -1.76, 20.66, 0.13]
+gen 28: kept champion (challenger 50.2%)
+  top score 0.5500 mean [1.00, 1.93, -0.64, 1.01, -0.98, 0.75, -1.80, 20.97, 0.11]
+gen 29: kept champion (challenger 50.2%)
+  top score 0.5506 mean [1.00, 1.97, -0.63, 1.00, -0.98, 0.72, -1.77, 19.32, 0.08]
+gen 30: kept champion (challenger 50.0%)
+  top score 0.5518 mean [1.00, 2.07, -0.64, 0.99, -1.00, 0.75, -1.75, 18.75, 0.07]
+gen 31: kept champion (challenger 49.7%)
+  top score 0.5519 mean [1.00, 2.23, -0.65, 1.00, -1.00, 0.75, -1.72, 21.72, 0.04]
+gen 32: kept champion (challenger 50.0%)
+  top score 0.5520 mean [1.00, 2.19, -0.64, 1.02, -0.99, 0.75, -1.76, 21.94, 0.03]
+gen 33: kept champion (challenger 49.9%)
+  top score 0.5519 mean [1.00, 1.99, -0.63, 1.01, -1.00, 0.75, -1.73, 21.47, 0.02]
+gen 34: kept champion (challenger 49.8%)
+  top score 0.5532 mean [1.00, 1.85, -0.65, 1.00, -0.97, 0.73, -1.73, 21.32, 0.02]
+gen 35: kept champion (challenger 49.8%)
+  top score 0.5526 mean [1.00, 1.86, -0.67, 1.01, -0.96, 0.71, -1.72, 21.85, 0.02]
+gen 36: kept champion (challenger 50.2%)
+  top score 0.5523 mean [1.00, 1.94, -0.69, 1.02, -0.95, 0.73, -1.76, 22.02, 0.01]
+gen 37: kept champion (challenger 50.1%)
+  top score 0.5519 mean [1.00, 1.84, -0.66, 1.02, -0.95, 0.73, -1.75, 22.02, -0.03]
+gen 38: kept champion (challenger 50.0%)
+  top score 0.5519 mean [1.00, 1.86, -0.66, 1.00, -0.96, 0.75, -1.76, 22.36, -0.05]
+gen 39: kept champion (challenger 50.0%)
+  top score 0.5515 mean [1.00, 1.94, -0.65, 1.02, -0.98, 0.73, -1.75, 22.71, -0.03]
+FEATURES prog,home,deploy,safe,risk,threat,opp,unlock,stall
+CHAMPION [1,9.714,-1.141,1.218,-0.547,0.435,-1.53,14.685,0.047]

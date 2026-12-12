@@ -1,0 +1,33 @@
+level   0  rating 870  vs level 80: 2.0%
+level   5  rating 896  vs level 80: 2.4%
+level  10  rating 913  vs level 80: 2.9%
+level  15  rating 945  vs level 80: 3.3%
+level  20  rating 972  vs level 80: 4.1%
+level  25  rating 1009  vs level 80: 5.2%
+level  30  rating 1036  vs level 80: 6.6%
+level  35  rating 1079  vs level 80: 8.7%
+level  40  rating 1128  vs level 80: 10.5%
+level  45  rating 1172  vs level 80: 13.8%
+level  50  rating 1228  vs level 80: 17.3%
+level  55  rating 1285  vs level 80: 22.5%
+level  60  rating 1339  vs level 80: 28.4%
+level  65  rating 1402  vs level 80: 36.3%
+level  70  rating 1470  vs level 80: 45.7%
+level  75  rating 1485  vs level 80: 47.8%
+level  80  rating 1500  vs level 80: 50.0%
+level  85  rating 1510  vs level 80: 51.5%
+level  90  rating 1523  vs level 80: 53.3%
+level  95  rating 1534  vs level 80: 54.9%
+level 100  rating 1544  vs level 80: 56.3%
+personality camper: 45.3% vs balanced (-32 rating)
+personality runner: 47.4% vs balanced (-18 rating)
+personality hunter: 49.2% vs balanced (-6 rating)
+4 players: level 0 vs three level-80 bots: 0.3%
+4 players: level 40 vs three level-80 bots: 1.4%
+4 players: level 60 vs three level-80 bots: 7.8%
+4 players: level 70 vs three level-80 bots: 20.0%
+4 players: level 80 vs three level-80 bots: 25.0%
+4 players: level 90 vs three level-80 bots: 26.0%
+4 players: level 100 vs three level-80 bots: 26.4%
+prototype bot (Dec 2026 page): rating 1420
+wrote src/calibration.js
