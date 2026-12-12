@@ -361,3 +361,9 @@ svg { display: block; }
 
 
 .diff.adaptive small.rt { color: inherit; opacity: .7; }
+.opt small { display: block; color: var(--mute); font-size: 13px; line-height: 1.35; margin-top: 3px; }
+.opt small a, .legal-links a { color: var(--thread, #ffd36b); }
+.legal-links { margin: 14px 0 0; display: flex; gap: 8px; font-size: 13px; color: var(--mute); }
+.legal-links a { color: var(--mute); text-decoration: none; }
+.legal-links a:hover { color: #fff3cf; text-decoration: underline; }
+@media (max-width: 760px) { .legal-links { justify-content: center; } }

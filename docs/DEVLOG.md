@@ -13,6 +13,19 @@ One entry per task or session, **newest at the top**. Append; never rewrite hist
 **Next:** what's left or next up
 ```
 
+## 2026-12-12: Published (PR 1 + PR 2 merged), anonymous game stats, ops page, privacy and terms
+**Phase:** G1 → launch prep · **PR:** stats-ops
+**What:**
+- Merged PR 1 (bot foundation) and PR 2 (game look) into `main` at Keval's request; GitHub Pages serves `main`.
+- `game/stats.js`: one anonymous summary per finished game (random install id, difficulty, bot skills/ratings, player rating before/after, winner, throws, seconds, throw-value counts, timeouts, per-player captures). Queued in localStorage, sent in batches when online. **Off until `tuning.json` has `stats.enabled` + endpoint** (D-014). Settings switch "Share anonymous game stats" (default on) clears the queue when turned off, and shows a short Stats ID for deletion requests.
+- `ops/`: `schema.sql` (Supabase table, insert-only RLS, `ops_export(secret)` for reading), `aggregate.js` (shared by browser and Node), `demo.js` (made-up data from the real rating code), `index.html` (dashboard), `README.md` (setup and how to read it). `sim/ops-report.js` prints the same from an export.
+- Dashboard: win rate by difficulty vs rating prediction with suggested rating shift, calibration plot + Brier score, adaptive per-player spread and losing runs, table size, characters, rating spread and drift, game length, first-player advantage, shell odds chi-square, platforms, versions, and "what to tune" suggestions with the `tuning.json` change.
+- `privacy.html` and `terms.html`, linked from the home screen and Settings.
+**Why:** Keval: "merge it and then build a stats ops like probability winning rates etc so we can tune in future, build privacy policy page". Play Store packaging is handled in a separate thread.
+**How:** Prediction-vs-actual only uses settled players (gamesPlayed > 10), otherwise lagging provisional ratings make every bot look mis-rated. Supabase writes use the public anon key with insert-only row-level security; reading needs the ops secret through a security-definer function, so no admin key is ever in a browser.
+**Result / feedback:** Playwright: finished a game with a mocked Supabase endpoint; the row arrived in the right shape and the queue emptied. Ops page checked with demo data at 1280 and 390 wide, no console errors. `npm test` 18/18 (3 new ops tests).
+**Next:** Keval picks the stats backend (Supabase recommended) and gives the contact email (placeholder `CONTACT_EMAIL` in privacy.html and terms.html).
+
 ## 2026-12-12: Chess.com-style rating replaces levels
 **Phase:** G1 · **PR:** game-look
 **What:**

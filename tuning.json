@@ -41,6 +41,14 @@
   "turnSeconds": 15,
   "onTimeout": "nudge"
  },
+ "stats": {
+  "enabled": false,
+  "kind": "supabase",
+  "endpoint": "",
+  "key": "",
+  "table": "games",
+  "appVersion": "1.0.0"
+ },
  "weights": {
   "tuned2": [
    1,
