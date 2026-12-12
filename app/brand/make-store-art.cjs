@@ -9,12 +9,12 @@ const repo = path.join(__dirname, '..', '..');
 const base = 'http://localhost:8765/app/brand/store-art.html';
 
 const SHOTS = [
-  ['throw.png', 'Throw the cowries', 'Real shell odds. All four down is Ashta: move eight, throw again.'],
+  ['throw.png', 'Throw the cowries', 'Real shell odds. All four down is Ashta: eight and throw again.'],
   ['capture.png', 'Capture rivals', 'Send them back to start. Crossed squares keep you safe.'],
   ['setup.png', 'Four characters', 'Patient Dadi, hunting Kaka, racing Chintu, steady Masi.'],
   ['result.png', 'Every game rated', 'Adaptive play keeps games close. Watch your rating climb.'],
   ['howto.png', 'Learn in a minute', 'Simple rules, real tactics. Pass and play with family.'],
-  ['home.png', 'Gujarat on a cloth', 'Chowka Bara, Ashta Chamma. Offline, no ads, no account.'],
+  ['home.png', 'Play anywhere', 'Works offline. No ads, no account, nothing to set up.'],
 ];
 
 (async () => {
