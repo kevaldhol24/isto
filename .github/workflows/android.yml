@@ -39,6 +39,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write   # create the GitHub Release on tags
     timeout-minutes: 30
     env:
       # Play version code = 100 + run number (always goes up; 100 leaves room for hand-built uploads).
@@ -70,6 +72,19 @@ jobs:
           yes | "$SDKM" --licenses > /dev/null || true
           "$SDKM" --install "platforms;android-37" > /dev/null || echo "::warning::could not preinstall android-37; Gradle will try"
 
+      - name: Maven Central mirror
+        # Maven Central rate-limits busy runner IPs (HTTP 429). Google's official mirror of it
+        # goes first for every project, including Capacitor's own modules in node_modules.
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/mirror.gradle <<'G'
+          def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+          allprojects {
+            buildscript { repositories { maven { url = mirror } } }
+            repositories { maven { url = mirror } }
+          }
+          G
+
       - name: Game tests
         run: npm test
 
@@ -84,7 +99,7 @@ jobs:
           NAME=$(node -p "require('./app/package.json').version")
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             TAG="${GITHUB_REF#refs/tags/v}"
-            if [[ "$TAG" != "$NAME" ]]; then echo "::error::Tag v$TAG does not match app/package.json version $NAME"; exit 1; fi
+            if [[ "${TAG%%-*}" != "$NAME" ]]; then echo "::error::Tag v$TAG does not match app/package.json version $NAME"; exit 1; fi
           fi
           echo "code=$CODE" >> "$GITHUB_OUTPUT"
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
@@ -103,7 +118,8 @@ jobs:
             echo "$KS" | base64 -d > "$RUNNER_TEMP/upload.jks"
             echo "ISHTO_KEYSTORE_FILE=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
           elif [ "$IS_RELEASE" = "true" ]; then
-            echo "::error::ISHTO_KEYSTORE_BASE64 is not set. See docs/PLAYSTORE.md, step 2."; exit 1
+            echo "::warning::ISHTO_KEYSTORE_BASE64 is not set (docs/PLAYSTORE.md, step 2): building an UNSIGNED bundle. The GitHub Release will be a pre-release with the debug APK, and nothing goes to Play."
+            echo "UNSIGNED_RELEASE=true" >> "$GITHUB_ENV"
           else
             echo "::warning::No signing secrets yet: the release bundle will be unsigned."
           fi
@@ -147,7 +163,17 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" out/*.aab out/*.apk --title "Ishto $GITHUB_REF_NAME" --generate-notes || gh release upload "$GITHUB_REF_NAME" out/*.aab out/*.apk --clobber
+        run: |
+          FLAGS=""
+          NOTES=""
+          if [ "${UNSIGNED_RELEASE:-}" = "true" ] || [[ "$GITHUB_REF_NAME" == *-* ]]; then
+            FLAGS="--prerelease"
+            NOTES="Test build. Install the **debug APK** on an Android phone (allow installs from your browser or Files app). "
+            [ "${UNSIGNED_RELEASE:-}" = "true" ] && NOTES="$NOTES The .aab is unsigned (signing secrets not set yet), so it can't go to Google Play."
+          fi
+          { echo "$NOTES"; echo; cat store/whatsnew/whatsnew-en-US; } > "$RUNNER_TEMP/notes.md"
+          gh release create "$GITHUB_REF_NAME" out/*.aab out/*.apk --title "Ishto $GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md" --target "$GITHUB_SHA" $FLAGS \
+            || gh release upload "$GITHUB_REF_NAME" out/*.aab out/*.apk --clobber
 
       - name: Service account present?
         id: play
@@ -156,7 +182,7 @@ jobs:
         run: echo "ok=$([ -n "$SA" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
 
       - name: Upload to Google Play
-        if: steps.play.outputs.ok == 'true' && ((github.event_name == 'workflow_dispatch' && inputs.track != 'none') || startsWith(github.ref, 'refs/tags/v'))
+        if: steps.play.outputs.ok == 'true' && env.UNSIGNED_RELEASE != 'true' && ((github.event_name == 'workflow_dispatch' && inputs.track != 'none') || startsWith(github.ref, 'refs/tags/v'))
         uses: r0adkll/upload-google-play@v1
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}

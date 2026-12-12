@@ -13,6 +13,15 @@ One entry per task or session, **newest at the top**. Append; never rewrite hist
 **Next:** what's left or next up
 ```
 
+## 2026-12-12: First GitHub release (preview APK), Maven mirror
+**Phase:** P1 · **PR:** see below · **Tag:** v1.0.0-preview.1
+**What:**
+- CI: Gradle init script puts Google's mirror of Maven Central first (Maven Central answered HTTP 429 and broke the first build on `main`). Gradle cache via setup-java.
+- Tags no longer fail without signing secrets: they make a **pre-release** with the debug APK and an unsigned AAB, and skip the Play upload. Tags may have a suffix (`v1.0.0-preview.1`); the part before the dash must match `app/package.json`.
+- Tagged `v1.0.0-preview.1` for the first release on the repo.
+**Why:** Keval: "we need app icon and release on repo". Upload-key secrets aren't set yet.
+**Next:** Keval adds the `ISHTO_*` secrets, then tag `v1.0.0` for the signed Play bundle.
+
 ## 2026-12-12: Android app and Google Play pipeline
 **Phase:** P1 (publish) · **PR:** #3 (claude/project-thread-j28cbu)
 **What:**

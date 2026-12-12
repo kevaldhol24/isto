@@ -81,6 +81,9 @@ After 14 days, the Dashboard shows **Apply for production**. Answer the question
 3. GitHub secret `PLAY_SERVICE_ACCOUNT_JSON` = the whole JSON file.
 4. Now **Run workflow** with a track (internal/alpha/beta/production) uploads the bundle for you. Tags upload to internal. Keep status `draft` until the app has been published once, then `completed`.
 
+## Test releases without signing keys
+A tag with a suffix, like `v1.0.0-preview.1`, or any tag while the `ISHTO_*` secrets are missing, makes a GitHub **pre-release** with the debug APK (install it straight on a phone) and an unsigned bundle. Nothing goes to Play. The part before the dash must match `app/package.json`'s version.
+
 ## Releasing an update
 1. Bump `version` in `app/package.json` (e.g. 1.0.1) and write `store/whatsnew/whatsnew-en-US`.
 2. Merge to `main`, then tag: `git tag v1.0.1 && git push origin v1.0.1`.
