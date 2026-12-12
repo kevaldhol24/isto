@@ -13,6 +13,15 @@ One entry per task or session, **newest at the top**. Append; never rewrite hist
 **Next:** what's left or next up
 ```
 
+## 2026-12-12: Fix: the site was never deployed; Worker address now shows a status page
+**Phase:** launch · **PR:** ops-root
+**What:**
+- GitHub Pages had no deployments at all: Pages is set to "GitHub Actions" (like Getaway) but the repo had no Pages workflow, so nothing was ever published. Added `.github/workflows/pages.yml` (runs `npm test`, copies the static site to `_site`, deploys) on every push to `main`.
+- The Worker's address (`/`) only returned the text "Ishto ops", which looked broken. It now shows a status page (running, live tuning version, admin key set) with a button to the dashboard; `/admin` and `/ops` redirect to the dashboard on GitHub Pages.
+**Why:** Keval: "https://ishto-ops.keval-dhol08.workers.dev/ there is nothing here… everything is messed up." My mistake: I assumed branch-based Pages without being able to check it (D-007 said so), and never verified the site served.
+**Result / feedback:** Worker status page and redirect checked with `wrangler dev`. Pages deploy checked from the Actions run.
+**Next:** Keval to confirm the game loads at https://kevaldhol24.github.io/isto/ and the dashboard at /ops/.
+
 ## 2026-12-12: First GitHub release (preview APK), Maven mirror
 **Phase:** P1 · **PR:** see below
 **What:**
