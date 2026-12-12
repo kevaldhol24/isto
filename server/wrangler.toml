@@ -1,0 +1,22 @@
+# Ishto ops: anonymous game summaries (/games), "Delete my stats" (/forget), live tuning (/config)
+# and the admin API (/admin/api/...) used by the ops page (https://kevaldhol24.github.io/isto/ops/).
+# Deployed by .github/workflows/ops-deploy.yml on a push to the `deploy/ops` branch (see server/README.md).
+# Same pattern as Getaway's getaway-ops Worker (D-015).
+name = "ishto-ops"
+main = "src/index.ts"
+compatibility_date = "2025-09-01"
+
+# One SQLite Durable Object keeps the games, the published tuning versions and the admin lockout.
+[[durable_objects.bindings]]
+name = "OPS"
+class_name = "Ops"
+
+# SQLite-backed Durable Objects are available on the Workers free plan.
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Ops"]
+
+[vars]
+# Comma-separated origins allowed to send games and to use the admin API from the ops page.
+# The Android app (https://localhost) is always allowed to send games.
+ORIGINS = "https://kevaldhol24.github.io"

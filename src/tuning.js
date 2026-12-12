@@ -38,6 +38,13 @@ export const TUNING = {
     rubberBand: 300,       // pull toward targetWin from the last 10 results
   },
   // Bot pacing in the game UI, milliseconds.
+  // Anonymous game stats and live tuning (D-014, D-015, game/stats.js, server/).
+  stats: {
+    enabled: true,                                          // players can still switch it off in Settings
+    endpoint: 'https://ishto-ops.keval-dhol08.workers.dev', // the ishto-ops Cloudflare Worker
+    liveTuning: true,                                       // apply tuning published from the ops page
+    appVersion: '1.0.0',                                    // bump with each release
+  },
   pacing: {
     think: 650, thinkJitter: 450, afterThrow: 420,
     turnSeconds: 15,       // turn timer ring for human players (0 = no timer)
@@ -61,7 +68,7 @@ function merge(dst, src) {
 export function applyTuning(json) {
   if (!json || typeof json !== 'object') return [];
   const changed = [];
-  for (const key of ['rules', 'skill', 'adaptive', 'pacing']) {
+  for (const key of ['rules', 'skill', 'adaptive', 'pacing', 'stats']) {
     if (json[key]) { merge(TUNING[key], json[key]); changed.push(key); }
   }
   if (json.weights) {
@@ -94,6 +101,7 @@ export function exportTuning() {
     skill: TUNING.skill,
     adaptive: TUNING.adaptive,
     pacing: TUNING.pacing,
+    stats: TUNING.stats,
     weights: { tuned2: Array.from(WEIGHTS.tuned2), tuned4: Array.from(WEIGHTS.tuned4) },
     personalities: PERSONALITIES,
     calibration: { table: CALIBRATION.table, skillToLevel: CALIBRATION.skillToLevel, personalities: CALIBRATION.personalities },

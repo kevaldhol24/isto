@@ -13,6 +13,33 @@ One entry per task or session, **newest at the top**. Append; never rewrite hist
 **Next:** what's left or next up
 ```
 
+## 2026-12-12: Stats on Cloudflare like Getaway, live tuning, Delete my stats
+**Phase:** launch prep · **PR:** stats-ops (#4)
+**What:**
+- `server/`: `ishto-ops` Cloudflare Worker (copied and adapted from Getaway's `getaway-ops`): SQLite Durable Object with `games`, `installs`, `daycount`, `configs`, `locks`; `POST /games`, `POST /forget`, `GET /config`, `/admin/api/{games,summary,config,check,rollback,ping}`; caps 150 games per install per day and 25k per day; daily alarm deletes games older than 3 years.
+- `.github/workflows/ops-deploy.yml`: deploy on push to `deploy/ops` (secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `ADMIN_KEY`).
+- Game: `game/stats.js` posts `{id, key, recs}` to the Worker; install key for "Delete my stats" (new Settings row); live tuning fetched after `tuning.json` (2.5 s timeout). `TUNING.stats` now `{enabled: true, endpoint: https://ishto-ops.keval-dhol08.workers.dev, liveTuning: true, appVersion}`.
+- Ops page: loads games through the admin API with the admin key; new **Live tuning** box (check, publish with note, history, go back to any version).
+- Supabase schema removed; privacy policy updated (Cloudflare, Delete my stats, live settings download).
+**Why:** Keval: "can we do same as we do for Getaway and publish on Cloudflare?" Getaway keeps the game on GitHub Pages and runs stats, live tuning and admin on a Cloudflare Worker (D-015).
+**How:** Typed with `@cloudflare/workers-types` (`npx tsc --noEmit` clean). Durable Object RPC returns are cast at the call site (complex return types collapse to `never`).
+**Result / feedback:** Ran the Worker locally with `wrangler dev`: inserts, duplicate ignored, wrong origin 403, wrong admin key 401, publish/validation/`/config`, forget with wrong and right key. End to end in Playwright: finished a game → record arrived → ops page loaded it → published live tuning (targetWin 0.57) → reloaded game applied it → "Delete my stats" removed it. `npm test` 18/18.
+**Next:** Keval adds the three secrets to the isto repo; then deploy with `git push origin main:deploy/ops`.
+**Later the same day:** Keval added the secrets and gave the contact email (hello@kditlabs.com, now in privacy.html and terms.html). PR #4 merged and the Worker deployed from `deploy/ops`.
+
+## 2026-12-12: Published (PR 1 + PR 2 merged), anonymous game stats, ops page, privacy and terms
+**Phase:** G1 → launch prep · **PR:** stats-ops
+**What:**
+- Merged PR 1 (bot foundation) and PR 2 (game look) into `main` at Keval's request; GitHub Pages serves `main`.
+- `game/stats.js`: one anonymous summary per finished game (random install id, difficulty, bot skills/ratings, player rating before/after, winner, throws, seconds, throw-value counts, timeouts, per-player captures). Queued in localStorage, sent in batches when online. **Off until `tuning.json` has `stats.enabled` + endpoint** (D-014). Settings switch "Share anonymous game stats" (default on) clears the queue when turned off, and shows a short Stats ID for deletion requests.
+- `ops/`: `schema.sql` (Supabase table, insert-only RLS, `ops_export(secret)` for reading), `aggregate.js` (shared by browser and Node), `demo.js` (made-up data from the real rating code), `index.html` (dashboard), `README.md` (setup and how to read it). `sim/ops-report.js` prints the same from an export.
+- Dashboard: win rate by difficulty vs rating prediction with suggested rating shift, calibration plot + Brier score, adaptive per-player spread and losing runs, table size, characters, rating spread and drift, game length, first-player advantage, shell odds chi-square, platforms, versions, and "what to tune" suggestions with the `tuning.json` change.
+- `privacy.html` and `terms.html`, linked from the home screen and Settings.
+**Why:** Keval: "merge it and then build a stats ops like probability winning rates etc so we can tune in future, build privacy policy page". Play Store packaging is handled in a separate thread.
+**How:** Prediction-vs-actual only uses settled players (gamesPlayed > 10), otherwise lagging provisional ratings make every bot look mis-rated. Supabase writes use the public anon key with insert-only row-level security; reading needs the ops secret through a security-definer function, so no admin key is ever in a browser.
+**Result / feedback:** Playwright: finished a game with a mocked Supabase endpoint; the row arrived in the right shape and the queue emptied. Ops page checked with demo data at 1280 and 390 wide, no console errors. `npm test` 18/18 (3 new ops tests).
+**Next:** Keval picks the stats backend (Supabase recommended) and gives the contact email (placeholder `CONTACT_EMAIL` in privacy.html and terms.html).
+
 ## 2026-12-12: Chess.com-style rating replaces levels
 **Phase:** G1 · **PR:** game-look
 **What:**
