@@ -86,18 +86,19 @@
 
 <!-- PLAY -->
 <section id="play" class="screen" aria-label="Game">
-  <header class="bar play-bar">
-    <button class="btn icon ghost" id="pauseBtn" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
-    <div class="players" id="players"></div>
-    <button class="btn icon ghost" id="soundBtn" aria-label="Sound"></button>
-  </header>
-  <div class="table">
+  <div class="table" id="table">
+    <div class="hud">
+      <button class="btn icon ghost" id="pauseBtn" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+      <button class="btn icon ghost" id="soundBtn" aria-label="Sound"></button>
+    </div>
+    <div class="seats seats-a" id="seatsA"></div>
     <div class="board-wrap" id="boardWrap">
       <div class="board" id="board"></div>
-      <div class="layer" id="pieces"></div>
       <div class="layer" id="ghosts"></div>
+      <div class="layer" id="pieces"></div>
       <div class="banner" id="banner" aria-live="polite"></div>
     </div>
+    <div class="seats seats-b" id="seatsB"></div>
     <div class="side">
       <div class="tray-wrap">
         <div class="tray-top"><div class="tray-label" id="trayLabel"></div><div class="lock" id="lockChip" hidden><svg viewBox="0 0 24 24"><path d="M7 10V8a5 5 0 0 1 10 0v2h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1h1Zm2 0h6V8a3 3 0 0 0-6 0v2Z"/></svg><span>Inner ring: capture first</span></div></div>
@@ -107,12 +108,6 @@
           <span class="tray-hint" id="trayHint">Tap to throw</span>
         </button>
         <div class="result" id="result" aria-live="polite"><b id="rNum"></b><span id="rTxt"></span></div>
-      </div>
-      <div class="legend" aria-label="Reminders">
-        <div><svg viewBox="0 0 24 24"><path d="M4 4l16 16M20 4L4 20" stroke="#fff3d6" stroke-width="2.4" stroke-dasharray="3 2" stroke-linecap="round"/><circle cx="12" cy="12" r="3" fill="#cfd6df"/></svg><span><b>Crosses are safe.</b> No captures there.</span></div>
-        <div><svg viewBox="0 0 24 24"><text x="12" y="17" text-anchor="middle" font-family="Yatra One, serif" font-size="13" fill="#f6c445">4·8</text></svg><span><b>4 or 8</b> (none up) throws again. So does a capture.</span></div>
-        <div><svg viewBox="0 0 24 24"><path d="M7 10V8a5 5 0 0 1 10 0v2h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1h1Zm2 0h6V8a3 3 0 0 0-6 0v2Z" fill="#ffb4c2"/></svg><span><b>Capture once</b> to open the inner ring.</span></div>
-        <div><svg viewBox="0 0 24 24"><text x="12" y="17" text-anchor="middle" font-size="12" fill="#7ee0d6">1-4</text></svg><span>Keys: <b>Space</b> throws, <b>1–4</b> picks a move.</span></div>
       </div>
     </div>
   </div>

@@ -35,7 +35,11 @@ export const TUNING = {
     rubberBand: 300,       // pull toward targetWin from the last 10 results
   },
   // Bot pacing in the game UI, milliseconds.
-  pacing: { think: 650, thinkJitter: 450, afterThrow: 420 },
+  pacing: {
+    think: 650, thinkJitter: 450, afterThrow: 420,
+    turnSeconds: 15,       // turn timer ring for human players (0 = no timer)
+    onTimeout: 'nudge',    // 'nudge' = pulse, buzz and remind; 'auto' = throw/move for the player (Ludo style)
+  },
 };
 
 const isObj = (x) => x && typeof x === 'object' && !Array.isArray(x) && !ArrayBuffer.isView(x);

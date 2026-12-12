@@ -13,6 +13,20 @@ One entry per task or session, **newest at the top**. Append; never rewrite hist
 **Next:** what's left or next up
 ```
 
+## 2026-12-12: G1 feedback round 1: tap the piece, Ludo layout, turn timer, landscape
+**Phase:** G1 · **PR:** game-look
+**What:**
+- Moving: you tap the piece (or anywhere on its square), never the destination. Destination ring and route are previews only (hover on desktop, press-and-hold or keyboard focus elsewhere). Keys 1–4 still work (D-010).
+- Players sit around the board like Ludo: top row above the board (left seat, top seat), bottom row below (you, right seat). In 2-player games you are bottom-left and the opponent top-right. The old header strip is gone.
+- Turn timer: a ring round the active human player's avatar drains over `TUNING.pacing.turnSeconds` (15), turns orange near the end and pulses red at zero. `TUNING.pacing.onTimeout`: `'nudge'` (default: buzz, chime, reminder; nothing is played for you) or `'auto'` (throws or makes the heuristic move for you) (D-011).
+- Landscape (rotated phone, tablet, desktop): players in a left column, board in the middle, tray on the right. Responsive CSS moved to the end of `styles.css` so it wins over base rules.
+- In-game rules legend removed; How to play stays in the menu. First-time coach tips stay.
+- "1 square" plural fixed.
+**Why:** Keval: tapping both piece and destination was confusing and moved the wrong piece when two pieces could reach the same square; wants a Ludo-style vertical mobile layout with a timer border; landscape support; no rules on the play screen.
+**How:** `optionFor(e)` maps a click to the piece's option or to the square under the pointer (`cellAt`). Timer uses rAF and only counts down while not paused, no sheet open and the tab visible.
+**Result / feedback:** Headless Chromium at 390×844, 360×740, 844×390, 740×360, 1024×768 and 1440×900: full games with taps on pieces, no console errors. Timer checked in both modes with a 2 s override. `npm test` 15/15.
+**Next:** Keval to pick timeout behaviour (nudge vs auto-play) and the pawn style.
+
 ## 2026-12-12: The game look (G1): polished web game on GitHub Pages
 **Phase:** G1 · **PR:** game-look (stacked on bot-foundation)
 **What:**

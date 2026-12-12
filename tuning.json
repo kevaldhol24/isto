@@ -34,7 +34,9 @@
  "pacing": {
   "think": 650,
   "thinkJitter": 450,
-  "afterThrow": 420
+  "afterThrow": 420,
+  "turnSeconds": 15,
+  "onTimeout": "nudge"
  },
  "weights": {
   "tuned2": [

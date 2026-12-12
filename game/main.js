@@ -370,17 +370,23 @@ function banner(text) {
 }
 
 /* ------------------------------------------------------------------ players strip */
+// Ludo-style placement: each player sits at the corner nearest their side of the board.
+// Portrait: row A above the board (left seat, top seat), row B below (you at bottom, right seat).
+const SLOT = { 1: ['a', 'left'], 2: ['a', 'right'], 0: ['b', 'left'], 3: ['b', 'right'] };
 function renderPlayers() {
-  const s = G.s;
-  $('players').innerHTML = G.cfg.players.map((p, i) => {
-    const c = COLORS[p.color].base;
-    const av = p.kind === 'bot' ? avatarSVG(p.character, p.color) : humanAvatarSVG(p.color, p.name === 'You' ? 'You' : p.name);
-    return `<div class="pl ${p.kind}" id="pl${i}" style="--c:${c}">
-      <div class="av">${av}<div class="mini-pips" id="mp${i}"></div></div>
+  const s = G.s, rows = { a: { left: '', right: '' }, b: { left: '', right: '' } };
+  G.cfg.players.forEach((p, i) => {
+    const c = COLORS[p.color].base, seat = s.seat[i];
+    const [row, side] = SLOT[seat];
+    const av = p.kind === 'bot' ? avatarSVG(p.character, p.color) : humanAvatarSVG(p.color, p.name);
+    rows[row][side] = `<div class="pl ${p.kind} ${side}" id="pl${i}" style="--c:${c}">
+      <div class="av">${av}</div>
       <div class="meta"><span class="nm">${esc(p.name)}</span><span class="pips" id="pp${i}"></span></div>
-      <div class="think"><i></i><i></i><i></i></div>
       <div class="bubble" id="bb${i}"></div></div>`;
-  }).join('');
+  });
+  const fill = (r) => (r.left || '<div class="pl empty left"></div>') + (r.right || '<div class="pl empty right"></div>');
+  $('seatsA').innerHTML = fill(rows.a);
+  $('seatsB').innerHTML = fill(rows.b);
   updatePlayers();
 }
 function updatePlayers() {
@@ -390,7 +396,6 @@ function updatePlayers() {
     for (let k = 0; k < PAWNS; k++) if (s.pos[i * PAWNS + k] === HOME) home++;
     const pips = [0, 1, 2, 3].map((k) => `<i class="${k < home ? 'f' : ''}"></i>`).join('');
     $('pp' + i).innerHTML = pips + (s.kills[i] ? `<span class="kills" title="Captures">✕${s.kills[i]}</span>` : '');
-    $('mp' + i).innerHTML = pips;
     $('pl' + i).classList.toggle('on', i === s.cur && s.winner === -1);
     $('pl' + i).setAttribute('aria-label', `${p.name}: ${home} of 4 home, ${s.kills[i]} captures${i === s.cur ? ', playing now' : ''}`);
   });
@@ -489,6 +494,53 @@ async function throwShells(sh) {
   drawShells(sh, true);
 }
 
+/* ------------------------------------------------------------------ turn timer */
+// A ring round the active player's avatar drains over TUNING.pacing.turnSeconds.
+// What happens when it runs out is TUNING.pacing.onTimeout: 'nudge' (ring pulses red,
+// a buzz and a chime; nothing is played for you) or 'auto' (Ludo-style: the game
+// throws or moves for you).
+let timer = null;
+function startTimer(pl, onExpire) {
+  stopTimer();
+  const secs = TUNING.pacing.turnSeconds;
+  const el = $('pl' + pl);
+  if (!secs || !el) return;
+  const T = { el, left: secs * 1000, last: performance.now(), raf: 0, fired: false };
+  const tick = (now) => {
+    const dt = now - T.last; T.last = now;
+    if (!paused && !openSheetId && !document.hidden) T.left -= dt;
+    const f = Math.max(0, T.left / (secs * 1000));
+    el.style.setProperty('--t', f.toFixed(4));
+    el.classList.toggle('hurry', f > 0 && f < 0.3);
+    if (f === 0 && !T.fired) {
+      T.fired = true;
+      el.classList.remove('hurry');
+      el.classList.add('late');
+      onExpire();
+      return;
+    }
+    T.raf = requestAnimationFrame(tick);
+  };
+  T.raf = requestAnimationFrame(tick);
+  timer = T;
+}
+function stopTimer() {
+  if (!timer) return;
+  cancelAnimationFrame(timer.raf);
+  timer.el.classList.remove('hurry', 'late');
+  timer.el.style.setProperty('--t', '1');
+  timer = null;
+}
+function onTimeout(kind, pl, roll, moves) {
+  if (TUNING.pacing.onTimeout === 'auto') {
+    if (kind === 'throw') doThrowInput();
+    else choose(makeBot({ type: 'heuristic' }).choose(G.s, G.cfg.rules, roll, moves, rand));
+  } else {
+    sfx.turn(); haptic([30, 60, 30]);
+    toast(G.cfg.players[pl].name === 'You' ? 'Your turn' : `${G.cfg.players[pl].name}, your turn`);
+  }
+}
+
 /* ------------------------------------------------------------------ input */
 let pendingThrow = null, pendingMove = null;
 function setTray(ready, label, color) {
@@ -512,7 +564,7 @@ document.addEventListener('keydown', (e) => {
   if (!$('play').classList.contains('on') || openSheetId) return;
   if ((e.key === ' ' || e.key === 'Enter') && pendingThrow && document.activeElement?.closest?.('.piece, .ghost-t') == null) { e.preventDefault(); doThrowInput(); }
   if (pendingMove && /^[1-4]$/.test(e.key)) {
-    const opts = currentOptions; const o = opts[+e.key - 1];
+    const o = currentOptions[+e.key - 1];
     if (o) { e.preventDefault(); choose(o.k); }
   }
 });
@@ -546,33 +598,28 @@ function showOptions(pl, roll, moves) {
   refreshGhosts();
 }
 function refreshGhosts() {
-  const u = unit(), g = $('ghosts');
-  g.innerHTML = '';
-  if (!pendingMove || !settings) return;
-  currentOptions.forEach((o, idx) => {
-    const c = cellCenter(o.cell);
-    const b = document.createElement('button');
-    b.className = 'ghost-t' + (o.cap ? ' cap' : '') + (o.home ? ' homeT' : '');
-    b.style.left = c.x * u + 'px'; b.style.top = c.y * u + 'px';
-    b.setAttribute('aria-label', `Move ${o.steps.length} squares${o.cap ? ', capture' : ''}${o.home ? ', reach home' : ''} (key ${idx + 1})`);
-    b.onclick = (e) => { e.stopPropagation(); sfx.tap(); choose(o.k); };
-    b.onpointerenter = () => hot(o, true); b.onpointerleave = () => hot(o, false);
-    b.onfocus = () => hot(o, true); b.onblur = () => hot(o, false);
-    o.ghost = b;
-    g.append(b);
-  });
+  // Destinations are previews only (shown on hover, focus or press), never tap targets:
+  // tapping a destination that two pieces could reach was ambiguous. Like Ludo, you tap the piece.
+  $('ghosts').innerHTML = '';
+  $('boardWrap').classList.toggle('pickable', !!pendingMove);
 }
+let hotOpt = null;
 function hot(o, on) {
   if (!o) return;
-  o.ghost?.classList.toggle('hot', on);
+  if (!on && hotOpt !== o) return;
+  hotOpt = on ? o : null;
   const u = unit(), g = $('ghosts');
-  g.querySelectorAll('.trail').forEach((t) => t.remove());
+  g.innerHTML = '';
   for (const el of pieceEls) el.classList.toggle('lift', on && el._opt === o);
   if (!on) return;
+  const c = cellCenter(o.cell), ring = document.createElement('i');
+  ring.className = 'ghost-t hot' + (o.cap ? ' cap' : '') + (o.home ? ' homeT' : '');
+  ring.style.left = c.x * u + 'px'; ring.style.top = c.y * u + 'px';
+  g.append(ring);
   o.steps.slice(0, -1).forEach((cell, j) => {
-    const c = cellCenter(cell), t = document.createElement('i');
+    const p = cellCenter(cell), t = document.createElement('i');
     t.className = 'trail';
-    t.style.left = c.x * u + 'px'; t.style.top = (c.y + 4) * u + 'px';
+    t.style.left = p.x * u + 'px'; t.style.top = (p.y + 4) * u + 'px';
     g.append(t);
     setTimeout(() => t.classList.add('show'), j * 30);
   });
@@ -582,13 +629,37 @@ function clearOptions() {
   for (const el of pieceEls) { el.classList.remove('can', 'lift'); el.tabIndex = -1; el._opt = null; }
   layoutPieces(true);
   $('ghosts').innerHTML = '';
+  hotOpt = null;
+  $('boardWrap').classList.remove('pickable');
 }
-$('pieces').addEventListener('click', (e) => {
+/** Which board square is under a pointer event (or -1). */
+function cellAt(e) {
+  const r = $('boardWrap').getBoundingClientRect(), u = r.width / B.size;
+  const x = (e.clientX - r.left) / u - B.pad, y = (e.clientY - r.top) / u - B.pad;
+  if (x < 0 || y < 0 || x >= 5 * B.cell || y >= 5 * B.cell) return -1;
+  return ((y / B.cell) | 0) * 5 + ((x / B.cell) | 0);
+}
+// Tap a movable piece, or anywhere on the square it stands on. Never its destination.
+function optionFor(e) {
   const el = e.target.closest('.piece');
-  if (el && el._opt) { sfx.tap(); choose(el._opt.k); }
+  if (el && el._opt) return el._opt;
+  const cell = cellAt(e);
+  return currentOptions.find((o) => o.from !== HOME && PATHS[G.s.seat[G.s.cur]][o.from] === cell) || null;
+}
+$('boardWrap').addEventListener('click', (e) => {
+  if (!pendingMove) return;
+  const o = optionFor(e);
+  if (o) { sfx.tap(); choose(o.k); }
 });
-$('pieces').addEventListener('pointerover', (e) => { const el = e.target.closest('.piece'); if (el && el._opt) hot(el._opt, true); });
-$('pieces').addEventListener('pointerout', (e) => { const el = e.target.closest('.piece'); if (el && el._opt) hot(el._opt, false); });
+$('boardWrap').addEventListener('pointerdown', (e) => { if (pendingMove && e.pointerType !== 'mouse') { const o = optionFor(e); if (o) hot(o, true); } });
+$('boardWrap').addEventListener('pointermove', (e) => {
+  if (!pendingMove || e.pointerType !== 'mouse') return;
+  const o = optionFor(e);
+  if (o !== hotOpt) { if (hotOpt) hot(hotOpt, false); if (o) hot(o, true); }
+});
+$('boardWrap').addEventListener('pointerleave', () => { if (hotOpt) hot(hotOpt, false); });
+$('pieces').addEventListener('focusin', (e) => { const el = e.target.closest('.piece'); if (el && el._opt) hot(el._opt, true); });
+$('pieces').addEventListener('focusout', (e) => { const el = e.target.closest('.piece'); if (el && el._opt) hot(el._opt, false); });
 $('pieces').addEventListener('focusin', (e) => { const el = e.target.closest('.piece'); if (el && el._opt) hot(el._opt, true); });
 $('pieces').addEventListener('focusout', (e) => { const el = e.target.closest('.piece'); if (el && el._opt) hot(el._opt, false); });
 $('pieces').addEventListener('keydown', (e) => {
@@ -615,7 +686,7 @@ function stepCells(pl, from, roll) {
 /* ------------------------------------------------------------------ tips */
 const TIPS = {
   throw: 'Tap the brass plate (or swipe up) to throw the four cowries. Count the shells that land mouth up.',
-  move: 'Tap a glowing piece, or the ring where it would land, to move it. Red rings capture.',
+  move: 'Tap a glowing piece to move it. Hold or hover to see where it lands.',
   locked: 'You need to capture a piece before entering the inner ring. Until then, this piece goes round the outer ring again.',
   safe: 'Crossed squares are safe. Nobody can be captured on them.',
   again: 'A 4 or an 8 (all shells mouth down) gives you another throw. So does a capture.',
@@ -644,7 +715,9 @@ async function loop(token) {
       $('trayHint').textContent = 'Tap to throw';
       if (G.cfg.mode === 'pass' || P.name === 'You') sfx.turn();
       tip('throw');
+      startTimer(pl, () => onTimeout('throw', pl));
       await new Promise((r) => { pendingThrow = r; });
+      stopTimer();
       if (!live()) return;
       $('coach').hidden = true;
     } else {
@@ -685,8 +758,9 @@ async function loop(token) {
       const uniq = moves.length;
       if (human) {
         showOptions(pl, roll, moves);
-        setTray(false, `<i></i><b>${esc(P.name === 'You' ? 'Your move' : P.name + "'s move")}</b>· ${roll} squares`, color);
+        setTray(false, `<i></i><b>${esc(P.name === 'You' ? 'Your move' : P.name + "'s move")}</b>· ${roll} ${roll === 1 ? 'square' : 'squares'}`, color);
         tip('move');
+        startTimer(pl, () => onTimeout('move', pl, roll, moves));
         if (uniq === 1 && settings.auto) {
           const p = new Promise((r) => { pendingMove = r; });
           setTimeout(() => choose(moves[0]), reduced ? 100 : 650 * speed() + 150);
@@ -697,6 +771,7 @@ async function loop(token) {
           refreshGhosts();
           k = await p;
         }
+        stopTimer();
         if (!live()) return;
         clearOptions();
         $('coach').hidden = true;
