@@ -164,24 +164,26 @@ jobs:
           retention-days: 30
 
       - name: GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.github_release)
+        # Every push to main publishes a pre-release (v<version>-preview.<build>) with the APK,
+        # so there is always something to download. Tags and "Run workflow" publish too.
+        if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && inputs.github_release)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # Tag: the pushed tag, or for "Run workflow" v<version> (signed) / v<version>-preview.<code> (unsigned).
-          if [[ "$GITHUB_REF" != refs/tags/* ]]; then
-            if [ "${UNSIGNED_RELEASE:-}" = "true" ]; then GITHUB_REF_NAME="v${{ steps.ver.outputs.name }}-preview.${{ steps.ver.outputs.code }}"; else GITHUB_REF_NAME="v${{ steps.ver.outputs.name }}"; fi
-          fi
-          FLAGS=""
-          NOTES=""
-          if [ "${UNSIGNED_RELEASE:-}" = "true" ] || [[ "$GITHUB_REF_NAME" == *-* ]]; then
+          SIGNED=false; [ -n "${ISHTO_KEYSTORE_FILE:-}" ] && SIGNED=true
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then TAG="$GITHUB_REF_NAME"
+          elif [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && [ "$SIGNED" = "true" ]; then TAG="v${{ steps.ver.outputs.name }}"
+          else TAG="v${{ steps.ver.outputs.name }}-preview.${{ steps.ver.outputs.code }}"; fi
+          FLAGS=""; NOTES=""
+          if [ "$SIGNED" != "true" ] || [[ "$TAG" == *-* ]]; then
             FLAGS="--prerelease"
-            NOTES="Test build. Install the **debug APK** on an Android phone (allow installs from your browser or Files app). "
-            [ "${UNSIGNED_RELEASE:-}" = "true" ] && NOTES="$NOTES The .aab is unsigned (signing secrets not set yet), so it can't go to Google Play."
+            NOTES="Test build. To try it on a phone, download the **.apk** below and open it (allow installing from your browser or Files app)."
+            [ "$SIGNED" != "true" ] && NOTES="$NOTES The .aab is unsigned because the upload-key secrets aren't set yet, so it can't go to Google Play (docs/PLAYSTORE.md, step 2)."
           fi
           { echo "$NOTES"; echo; cat store/whatsnew/whatsnew-en-US; } > "$RUNNER_TEMP/notes.md"
-          gh release create "$GITHUB_REF_NAME" out/*.aab out/*.apk --title "Ishto $GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md" --target "$GITHUB_SHA" $FLAGS \
-            || gh release upload "$GITHUB_REF_NAME" out/*.aab out/*.apk --clobber
+          gh release create "$TAG" out/*.aab out/*.apk --title "Ishto $TAG" --notes-file "$RUNNER_TEMP/notes.md" --target "$GITHUB_SHA" $FLAGS \
+            || gh release upload "$TAG" out/*.aab out/*.apk --clobber
+          echo "Release: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$TAG"
 
       - name: Service account present?
         id: play
