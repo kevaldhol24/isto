@@ -76,3 +76,10 @@ Arena bot shorthand: `random`, `prototype`, `heuristic[:hand|tuned]`, `search[:d
 - After any change to rules, features, weights or bots, re-run `sim/calibrate.js`: the skill table is only valid for the bots it measured.
 - `src/calibration.js` is generated; don't hand-edit it.
 - The engine's `legalMoves` lists one pawn per square; UIs that let the player tap any pawn should map the tap to the pawn index on that square.
+
+## Game stats and ops
+- `game/stats.js` queues one anonymous record per finished game and posts batches to the `ishto-ops` Cloudflare Worker (`TUNING.stats.endpoint`). Respects the Settings switch; "Delete my stats" calls `/forget`. At boot the game applies `tuning.json`, then the live tuning from the Worker's `/config` (`Stats.liveTuning()`).
+- `server/`: the Worker (TypeScript, one SQLite Durable Object). Its own `package.json` (wrangler); the game itself still has no dependencies or build. Deployed by `.github/workflows/ops-deploy.yml` on a push to `deploy/ops`. See `server/README.md`.
+- `ops/index.html` (served at `/ops/`, `noindex`): dashboard over the records; `ops/aggregate.js` does the maths and also runs in Node (`node sim/ops-report.js <export.json | --demo>`). Setup and live tuning: `ops/README.md`. The page reads games and publishes tuning through the Worker's admin API.
+- Legal pages: `privacy.html`, `terms.html` at the repo root. Update them if the stats record changes.
+

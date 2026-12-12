@@ -41,6 +41,12 @@
   "turnSeconds": 15,
   "onTimeout": "nudge"
  },
+ "stats": {
+  "enabled": true,
+  "endpoint": "https://ishto-ops.keval-dhol08.workers.dev",
+  "liveTuning": true,
+  "appVersion": "1.0.0"
+ },
  "weights": {
   "tuned2": [
    1,

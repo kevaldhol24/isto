@@ -6,6 +6,7 @@ import { newProfile, recordGame, pickOpponent, isProvisional, botRating } from '
 import { TUNING, applyTuning } from '../src/tuning.js';
 import { B, COLORS, CHARACTERS, cellCenter, defsSVG, boardSVG, pieceSVG, shellSVG, avatarSVG, humanAvatarSVG, esc } from './art.js';
 import { sfx, unlockAudio, setSound, buzz } from './audio.js';
+import * as Stats from './stats.js';
 import { onBackButton, isNative, platform } from './native.js';
 
 const $ = (id) => document.getElementById(id);
@@ -20,8 +21,9 @@ const store = {
   set(k, v) { try { localStorage.setItem('ishto.' + k, JSON.stringify(v)); } catch { /* private mode */ } },
   del(k) { try { localStorage.removeItem('ishto.' + k); } catch { /* ignore */ } },
 };
-const settings = Object.assign({ sound: true, haptic: true, speed: 0.7, auto: true, tips: true, tipsSeen: {} }, store.get('settings', {}));
+const settings = Object.assign({ sound: true, haptic: true, speed: 0.7, auto: true, tips: true, tipsSeen: {}, shareStats: true }, store.get('settings', {}));
 const saveSettings = () => store.set('settings', settings);
+Stats.setConsentSource(() => settings.shareStats);
 let profile = store.get('profile', null) || newProfile();
 const saveProfile = () => store.set('profile', profile);
 const setup = Object.assign({ mode: 'bot', opp: 1, diff: 'adaptive', color: 0, chars: ['camper', 'hunter', 'runner'], passN: 2, names: ['Player 1', 'Player 2', 'Player 3', 'Player 4'], passColors: [0, 1, 2, 3], p: 0.4, kill: true }, store.get('setup', {}));
@@ -45,7 +47,9 @@ const ratingHistory = () => [store.get('ratingStart', null) ?? profile.history[0
 
 /* ------------------------------------------------------------------ boot */
 $('defs').innerHTML = defsSVG();
-fetch('tuning.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).then((j) => { if (j) applyTuning(j); }).catch(() => {});
+// tuning.json first, then the live tuning published from the ops page on top (D-015).
+fetch('tuning.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).then((j) => { if (j) applyTuning(j); }).catch(() => {})
+  .then(() => Stats.liveTuning()).then((live) => { if (live) applyTuning(live); }).then(() => Stats.flush());
 
 /* ------------------------------------------------------------------ screens & sheets */
 function show(id) {
@@ -219,7 +223,8 @@ async function wait(ms) {
 
 function serializeState(s) { return { n: s.n, seat: [...s.seat], pos: [...s.pos], kills: [...s.kills], cur: s.cur, winner: s.winner, throws: s.throws }; }
 function restoreState(o) { const s = newGame(o.n, o.seat); s.pos.set(o.pos); s.kills.set(o.kills); s.cur = o.cur; s.winner = o.winner; s.throws = o.throws; return s; }
-function saveGame() { if (G && G.s.winner === -1) store.set('save', { cfg: G.cfg, state: serializeState(G.s), stats: G.stats }); }
+function playedMs() { return G ? G.stats.ms + (performance.now() - G.startedAt) : 0; }
+function saveGame() { if (G && G.s.winner === -1) store.set('save', { cfg: G.cfg, state: serializeState(G.s), stats: { ...G.stats, ms: playedMs() } }); }
 
 function startGame(cfg, saved) {
   closeSheet();
@@ -227,9 +232,12 @@ function startGame(cfg, saved) {
   G = {
     cfg, s, token: Symbol('game'),
     bots: cfg.players.map((p) => (p.kind === 'bot' ? makeBot({ type: 'skill', skill: p.skill, personality: p.personality }) : null)),
-    stats: saved?.stats || { throws: cfg.players.map(() => 0), caps: cfg.players.map(() => 0), lost: cfg.players.map(() => 0), eights: cfg.players.map(() => 0), fours: cfg.players.map(() => 0) },
+    stats: Object.assign({ rolls: { 1: 0, 2: 0, 3: 0, 4: 0, 8: 0 }, timeouts: 0, ms: 0, firstPlayer: s.cur },
+      saved?.stats || { throws: cfg.players.map(() => 0), caps: cfg.players.map(() => 0), lost: cfg.players.map(() => 0), eights: cfg.players.map(() => 0), fours: cfg.players.map(() => 0) }),
+    startedAt: performance.now(),
     shells: [true, false, true, false],
   };
+  if (saved) G.stats.resumed = true;
   paused = false;
   show('play');
   buildBoard();
@@ -543,6 +551,7 @@ function stopTimer() {
   timer = null;
 }
 function onTimeout(kind, pl, roll, moves) {
+  if (G) G.stats.timeouts++;
   if (TUNING.pacing.onTimeout === 'auto') {
     if (kind === 'throw') doThrowInput();
     else choose(makeBot({ type: 'heuristic' }).choose(G.s, G.cfg.rules, roll, moves, rand));
@@ -745,6 +754,7 @@ async function loop(token) {
     if (!live()) return;
     s.throws++;
     G.stats.throws[pl]++;
+    G.stats.rolls[roll] = (G.stats.rolls[roll] || 0) + 1;
     if (roll === 8) G.stats.eights[pl]++;
     if (roll === 4) G.stats.fours[pl]++;
     const rn = $('rNum');
@@ -853,6 +863,7 @@ function finish() {
   if (G.cfg.mode === 'bot') {
     // Every game against the computer is rated (D-013).
     const before = profile.rating, wasProv = isProvisional(profile);
+    G.ratingBefore = before;
     if (!profile.history.length) store.set('ratingStart', before);
     const bots = G.cfg.players.filter((p) => p.kind === 'bot');
     const opp = bots.reduce((a, p) => a + (p.rating ?? botRating(p.skill, p.personality)), 0) / bots.length;
@@ -863,6 +874,7 @@ function finish() {
       ${sparkSVG(ratingHistory())}
       <p class="rnote">${isProvisional(profile) ? `Provisional rating: settles after ${TUNING.adaptive.provisionalGames} games` : wasProv ? 'Your rating is now established' : `Best ${profile.best}`} · vs ${bots.length > 1 ? 'average ' : ''}${Math.round(opp)}</p>`;
   }
+  sendStats(w, youWon, levelHtml ? G.ratingBefore : null);
   const stats = store.get('stats', []);
   stats.push({ t: Date.now(), mode: G.cfg.mode, diff: G.cfg.diff, n: s.n, winner: W.kind === 'human' ? 'human' : W.character, throws: s.throws, caps: G.stats.caps, rating: profile.rating });
   store.set('stats', stats.slice(-100));
@@ -890,6 +902,19 @@ function finish() {
 }
 $('rematchBtn').onclick = () => { sfx.tap(); stopPetals(); const cfg = G.cfg.mode === 'bot' ? buildConfig() : G.cfg; startGame(cfg); };
 $('homeBtn').onclick = () => { sfx.tap(); stopPetals(); closeSheet(); G = null; show('home'); };
+
+/** One anonymous summary of the finished game (D-014). */
+function sendStats(w, youWon, ratingBefore) {
+  const s = G.s, c = G.cfg, st = G.stats;
+  const per = c.players.map((p, i) => ({ kind: p.kind, pers: p.personality, skill: p.skill, rating: p.rating, throws: st.throws[i], caps: st.caps[i], lost: st.lost[i], home: [...s.pos.slice(i * PAWNS, i * PAWNS + PAWNS)].filter((x) => x === HOME).length }));
+  Stats.recordGame({
+    mode: c.mode, diff: c.diff ?? null, n: s.n, p: c.rules.p, kill: c.rules.killToEnter,
+    winner: w, won: c.mode === 'bot' ? youWon : null, firstPlayer: st.firstPlayer,
+    ratingBefore, ratingAfter: c.mode === 'bot' ? profile.rating : null, gamesPlayed: profile.games, provisional: isProvisional(profile),
+    throws: s.throws, secs: Math.round(playedMs() / 1000), timeouts: st.timeouts, rolls: st.rolls,
+    resumed: !!st.resumed, players: per,
+  });
+}
 
 /* marigold and rose petals */
 let petalRAF = 0;
@@ -929,7 +954,9 @@ function updateSoundBtn() {
 $('soundBtn').onclick = () => { settings.sound = !settings.sound; setSound(settings.sound); saveSettings(); updateSoundBtn(); unlockAudio(); sfx.tap(); };
 function renderSettings() {
   const sw = (id, v) => $(id).setAttribute('aria-checked', String(!!v));
-  sw('sSound', settings.sound); sw('sHaptic', settings.haptic); sw('sAuto', settings.auto); sw('sTips', settings.tips);
+  sw('sSound', settings.sound); sw('sHaptic', settings.haptic); sw('sAuto', settings.auto); sw('sTips', settings.tips); sw('sStats', settings.shareStats);
+  $('statsId').textContent = 'Stats ID: ' + Stats.installId().slice(0, 8);
+  $('forgetStats').textContent = 'Delete'; $('forgetStats').dataset.sure = '';
   for (const b of $('sSpeed').querySelectorAll('button')) {
     b.setAttribute('aria-pressed', String(+b.dataset.v === settings.speed));
     b.onclick = () => { sfx.tap(); settings.speed = +b.dataset.v; saveSettings(); renderSettings(); };
@@ -943,6 +970,15 @@ toggle('sSound', 'sound', () => { setSound(settings.sound); updateSoundBtn(); })
 toggle('sHaptic', 'haptic', () => haptic(15));
 toggle('sAuto', 'auto');
 toggle('sTips', 'tips', () => { if (settings.tips) settings.tipsSeen = {}; });
+toggle('sStats', 'shareStats', () => { if (!settings.shareStats) Stats.clearQueue(); else Stats.flush(); });
+$('forgetStats').onclick = async () => {
+  const b = $('forgetStats');
+  if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Sure?'; return; }
+  b.disabled = true; b.textContent = 'Deleting…';
+  const ok = await Stats.forgetMe();
+  b.disabled = false; b.dataset.sure = ''; b.textContent = 'Delete';
+  toast(ok ? 'Your game stats were deleted' : 'Could not reach the server. Try again when online.');
+};
 $('resetLvl').onclick = () => {
   const b = $('resetLvl');
   if (b.textContent === 'Reset') { b.textContent = 'Sure?'; return; }

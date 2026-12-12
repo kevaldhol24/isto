@@ -7,6 +7,8 @@ Work top to bottom. Tick boxes as you go and keep **Current status** up to date.
 - **B1 (bot foundation) done:** rules engine, simulation harness, tuned heuristic, expectimax expert, skill knob, personalities, calibration, adaptive matching. Numbers in `docs/BOT.md`.
 - **G1 (game look) in review:** full polished web game on GitHub Pages using the real engine and bots: home, setup, play, results, how-to, settings, characters, animations, sound. Retunable through `tuning.json`.
 - **G1 feedback round 1 done:** tap-the-piece moves, Ludo-style seats round the board with a turn timer ring, rules removed from play. Round 2: portrait only (D-012), route arrows off the grid lines, softer crosses. Chess.com-style rating replaces levels (D-013).
+- **Published:** PR 1 + 2 merged to `main` (GitHub Pages). Stats on a Cloudflare Worker (like Getaway) + ops page with live tuning + privacy/terms in PR #4. 
+- **Next:** Cloudflare secrets added and Worker deployed (see `ops/README.md`), contact email in legal pages, timeout behaviour and pawn style choices, playtesting.
 - **P1 (Google Play) prepared:** Android app (Capacitor, `app/`), signed-bundle CI, store listing and graphics in `store/`. Waiting on Keval's account steps in `docs/PLAYSTORE.md` (tick its Status list as steps are done).
 - **Next:** Keval picks timeout behaviour and pawn style; more phone playtesting; Play Console steps.
 
@@ -29,7 +31,7 @@ Work top to bottom. Tick boxes as you go and keep **Current status** up to date.
 - [ ] Hook `ishto.stats` up to real analytics when we choose a service (needs a privacy note)
 
 ## P1: Publish on Google Play
-- [x] Android app shell (Capacitor 9, offline, back button, live tuning) (D-014)
+- [x] Android app shell (Capacitor 9, offline, back button) (D-016)
 - [x] Icons, splash, self-hosted fonts
 - [x] CI: debug APK, signed AAB, emulator smoke test, GitHub Release, optional Play upload
 - [x] Store listing text, screenshots, feature graphic, Data safety / content rating answers
