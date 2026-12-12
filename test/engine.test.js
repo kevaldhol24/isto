@@ -114,3 +114,16 @@ test('thousands of random games all finish', () => {
     assert.ok(s.winner >= 0, 'no draw at game ' + g);
   }
 });
+
+test('applyTuning changes weights, skill and adaptive values in place', async () => {
+  const { applyTuning, TUNING, exportTuning } = await import('../src/tuning.js');
+  const { WEIGHTS } = await import('../src/weights.js');
+  const before = exportTuning();
+  const changed = applyTuning({ adaptive: { targetWin: 0.6 }, weights: { tuned2: [1, 2, 3, 4, 5, 6, 7, 8, 9] }, junk: 1 });
+  assert.ok(changed.includes('adaptive') && changed.includes('weights.tuned2'));
+  assert.equal(TUNING.adaptive.targetWin, 0.6);
+  assert.equal(TUNING.adaptive.jitter, before.adaptive.jitter, 'unlisted values keep their defaults');
+  assert.equal(WEIGHTS.tuned.two[8], 9, 'the auto weight set sees the change');
+  applyTuning({ adaptive: before.adaptive, weights: before.weights });
+  assert.equal(WEIGHTS.tuned.two[8], before.weights.tuned2[8]);
+});

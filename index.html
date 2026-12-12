@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ishto</title>
+<meta name="claude:search" content="Ishto, the Gujarati cowrie-shell race game also known as Chowka Bara or Ashta Chamma, as a polished browser game. Throw four cowries, race four lacquered pieces round an embroidered 5x5 cloth board, capture rivals and bring every piece home. Play against computer characters with difficulty levels or pass and play with friends. Similar to Ludo and Pachisi.">
+<meta name="description" content="Ishto (Chowka Bara, Ashta Chamma): the cowrie-shell race game of Gujarat. Play against characters or pass and play.">
+<meta name="theme-color" content="#1a0b0d">
+<link rel="icon" href="game/icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Yatra+One&family=Hind+Vadodara:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="game/styles.css">
+</head>
+<body>
+<div id="defs"></div>
+<div id="glow" aria-hidden="true"><i></i><i></i><i></i></div>
+
+<!-- HOME -->
+<section id="home" class="screen on" aria-label="Home">
+  <div class="home-in">
+    <div class="hero" aria-hidden="true">
+      <div class="hero-board" id="heroBoard"></div>
+      <div class="hero-shells" id="heroShells"></div>
+    </div>
+    <div class="home-copy">
+      <h1 class="logo">Ishto</h1>
+      <p class="tag">The cowrie race of Gujarat. Also called Chowka Bara and Ashta Chamma.</p>
+      <div class="home-actions">
+        <button class="btn primary big" id="continueBtn" hidden>Continue game</button>
+        <button class="btn primary big" id="playBtn">Play the computer</button>
+        <button class="btn big" id="passBtn">Pass and play</button>
+        <div class="row-btns">
+          <button class="btn" id="howBtn">How to play</button>
+          <button class="btn icon" id="homeSettings" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Zm7.4-2.5.9.7a1 1 0 0 1 .2 1.3l-1.6 2.8a1 1 0 0 1-1.2.4l-1.1-.4a7.6 7.6 0 0 1-1.7 1l-.2 1.2a1 1 0 0 1-1 .8h-3.2a1 1 0 0 1-1-.8l-.2-1.2a7.6 7.6 0 0 1-1.7-1l-1.1.4a1 1 0 0 1-1.2-.4L2.5 15a1 1 0 0 1 .2-1.3l.9-.7a7.7 7.7 0 0 1 0-2l-.9-.7a1 1 0 0 1-.2-1.3L4.1 6.2a1 1 0 0 1 1.2-.4l1.1.4a7.6 7.6 0 0 1 1.7-1l.2-1.2a1 1 0 0 1 1-.8h3.2a1 1 0 0 1 1 .8l.2 1.2c.6.3 1.2.6 1.7 1l1.1-.4a1 1 0 0 1 1.2.4L21.5 9a1 1 0 0 1-.2 1.3l-.9.7a7.7 7.7 0 0 1 0 2Z"/></svg></button>
+        </div>
+      </div>
+      <p class="level-chip" id="levelChip" hidden></p>
+    </div>
+  </div>
+</section>
+
+<!-- SETUP -->
+<section id="setup" class="screen" aria-label="New game">
+  <header class="bar">
+    <button class="btn icon ghost" data-go="home" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <h2>New game</h2><span></span>
+  </header>
+  <div class="setup-in">
+    <div class="seg wide" role="tablist" aria-label="Mode">
+      <button role="tab" id="modeBot" aria-selected="true">Against the computer</button>
+      <button role="tab" id="modePass" aria-selected="false">Pass and play</button>
+    </div>
+
+    <div id="botSetup">
+      <h3>Opponents</h3>
+      <div class="seg" id="oppCount" role="radiogroup" aria-label="Number of opponents">
+        <button data-v="1" aria-pressed="true">1</button><button data-v="2" aria-pressed="false">2</button><button data-v="3" aria-pressed="false">3</button>
+      </div>
+      <div class="opps" id="opps"></div>
+      <h3>Difficulty</h3>
+      <div class="diffs" id="diffs" role="radiogroup" aria-label="Difficulty"></div>
+      <p class="hint" id="diffHint"></p>
+      <h3>Your colour</h3>
+      <div class="swatches" id="mySwatch" role="radiogroup" aria-label="Your colour"></div>
+    </div>
+
+    <div id="passSetup" hidden>
+      <h3>Players</h3>
+      <div class="seg" id="passCount" role="radiogroup" aria-label="Number of players">
+        <button data-v="2" aria-pressed="true">2</button><button data-v="3" aria-pressed="false">3</button><button data-v="4" aria-pressed="false">4</button>
+      </div>
+      <div id="passRows"></div>
+    </div>
+
+    <details class="rules-box">
+      <summary>Rules</summary>
+      <div class="opt"><span>Shells</span><div class="seg small" id="shellOpt"><button data-v="0.4" aria-pressed="true">Realistic</button><button data-v="0.5" aria-pressed="false">Fair 50/50</button></div></div>
+      <div class="opt"><span>Capture before entering the inner ring</span><button class="switch" id="killOpt" role="switch" aria-checked="true"><i></i></button></div>
+    </details>
+    <button class="btn primary big" id="startBtn">Start</button>
+  </div>
+</section>
+
+<!-- PLAY -->
+<section id="play" class="screen" aria-label="Game">
+  <header class="bar play-bar">
+    <button class="btn icon ghost" id="pauseBtn" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+    <div class="players" id="players"></div>
+    <button class="btn icon ghost" id="soundBtn" aria-label="Sound"></button>
+  </header>
+  <div class="table">
+    <div class="board-wrap" id="boardWrap">
+      <div class="board" id="board"></div>
+      <div class="layer" id="pieces"></div>
+      <div class="layer" id="ghosts"></div>
+      <div class="banner" id="banner" aria-live="polite"></div>
+    </div>
+    <div class="side">
+      <div class="tray-wrap">
+        <div class="tray-top"><div class="tray-label" id="trayLabel"></div><div class="lock" id="lockChip" hidden><svg viewBox="0 0 24 24"><path d="M7 10V8a5 5 0 0 1 10 0v2h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1h1Zm2 0h6V8a3 3 0 0 0-6 0v2Z"/></svg><span>Inner ring: capture first</span></div></div>
+        <button class="tray" id="tray" aria-label="Throw the shells">
+          <span class="tray-cloth"></span>
+          <span class="shells" id="shells"></span>
+          <span class="tray-hint" id="trayHint">Tap to throw</span>
+        </button>
+        <div class="result" id="result" aria-live="polite"><b id="rNum"></b><span id="rTxt"></span></div>
+      </div>
+      <div class="legend" aria-label="Reminders">
+        <div><svg viewBox="0 0 24 24"><path d="M4 4l16 16M20 4L4 20" stroke="#fff3d6" stroke-width="2.4" stroke-dasharray="3 2" stroke-linecap="round"/><circle cx="12" cy="12" r="3" fill="#cfd6df"/></svg><span><b>Crosses are safe.</b> No captures there.</span></div>
+        <div><svg viewBox="0 0 24 24"><text x="12" y="17" text-anchor="middle" font-family="Yatra One, serif" font-size="13" fill="#f6c445">4·8</text></svg><span><b>4 or 8</b> (none up) throws again. So does a capture.</span></div>
+        <div><svg viewBox="0 0 24 24"><path d="M7 10V8a5 5 0 0 1 10 0v2h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1h1Zm2 0h6V8a3 3 0 0 0-6 0v2Z" fill="#ffb4c2"/></svg><span><b>Capture once</b> to open the inner ring.</span></div>
+        <div><svg viewBox="0 0 24 24"><text x="12" y="17" text-anchor="middle" font-size="12" fill="#7ee0d6">1-4</text></svg><span>Keys: <b>Space</b> throws, <b>1–4</b> picks a move.</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="coach" id="coach" role="status" hidden><p id="coachTxt"></p><button class="btn small" id="coachOk">Got it</button></div>
+</section>
+
+<!-- OVERLAYS -->
+<div class="sheet-bg" id="sheetBg" hidden></div>
+
+<div class="sheet" id="pause" role="dialog" aria-modal="true" aria-label="Menu" hidden>
+  <h2>Paused</h2>
+  <button class="btn primary big" data-close>Resume</button>
+  <button class="btn big" id="restartBtn">Restart</button>
+  <button class="btn big" data-open="howto">How to play</button>
+  <button class="btn big" data-open="settings">Settings</button>
+  <button class="btn big ghost" id="quitBtn">Leave game</button>
+</div>
+
+<div class="sheet" id="settings" role="dialog" aria-modal="true" aria-labelledby="setH" hidden>
+  <h2 id="setH">Settings</h2>
+  <div class="opt"><span>Sound</span><button class="switch" id="sSound" role="switch"><i></i></button></div>
+  <div class="opt"><span>Vibration</span><button class="switch" id="sHaptic" role="switch"><i></i></button></div>
+  <div class="opt"><span>Game speed</span><div class="seg small" id="sSpeed"><button data-v="1">Relaxed</button><button data-v="0.7">Normal</button><button data-v="0.45">Fast</button></div></div>
+  <div class="opt"><span>Move by itself when there's only one choice</span><button class="switch" id="sAuto" role="switch"><i></i></button></div>
+  <div class="opt"><span>Show tips</span><button class="switch" id="sTips" role="switch"><i></i></button></div>
+  <div class="opt danger"><span>Reset my level <small id="lvlNow"></small></span><button class="btn small" id="resetLvl">Reset</button></div>
+  <button class="btn primary big" data-close>Done</button>
+</div>
+
+<div class="sheet tall" id="howto" role="dialog" aria-modal="true" aria-labelledby="howH" hidden>
+  <h2 id="howH">How to play</h2>
+  <div class="cards" id="cards" tabindex="0"></div>
+  <div class="cards-nav"><button class="btn icon" id="cPrev" aria-label="Previous">‹</button><div class="dots" id="cDots"></div><button class="btn icon" id="cNext" aria-label="Next">›</button></div>
+  <button class="btn primary big" data-close>Let's play</button>
+</div>
+
+<div class="sheet result-sheet" id="final" role="dialog" aria-modal="true" aria-labelledby="finH" hidden>
+  <div class="final-avatar" id="finAvatar"></div>
+  <h2 id="finH"></h2>
+  <p id="finSub"></p>
+  <div class="final-level" id="finLevel" hidden></div>
+  <div class="final-stats" id="finStats"></div>
+  <button class="btn primary big" id="rematchBtn">Play again</button>
+  <button class="btn big ghost" id="homeBtn">Home</button>
+</div>
+<canvas id="petals" aria-hidden="true"></canvas>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script type="module" src="game/main.js"></script>
+</body>
+</html>
