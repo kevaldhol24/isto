@@ -82,7 +82,7 @@ After 14 days, the Dashboard shows **Apply for production**. Answer the question
 4. Now **Run workflow** with a track (internal/alpha/beta/production) uploads the bundle for you. Tags upload to internal. Keep status `draft` until the app has been published once, then `completed`.
 
 ## Test releases without signing keys
-A tag with a suffix, like `v1.0.0-preview.1`, or any tag while the `ISHTO_*` secrets are missing, makes a GitHub **pre-release** with the debug APK (install it straight on a phone) and an unsigned bundle. Nothing goes to Play. The part before the dash must match `app/package.json`'s version.
+**Actions › Android app › Run workflow** (keep "Also publish a GitHub Release" ticked) builds and publishes a release: `v<version>` when signed, `v<version>-preview.<build>` while the signing secrets are missing. Or push a tag yourself. A tag with a suffix, like `v1.0.0-preview.1`, or any tag while the `ISHTO_*` secrets are missing, makes a GitHub **pre-release** with the debug APK (install it straight on a phone) and an unsigned bundle. Nothing goes to Play. The part before the dash must match `app/package.json`'s version.
 
 ## Releasing an update
 1. Bump `version` in `app/package.json` (e.g. 1.0.1) and write `store/whatsnew/whatsnew-en-US`.

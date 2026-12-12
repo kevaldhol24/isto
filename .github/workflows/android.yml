@@ -31,6 +31,10 @@ on:
         type: choice
         options: [draft, completed]
         default: draft
+      github_release:
+        description: 'Also publish a GitHub Release with the APK and bundle'
+        type: boolean
+        default: true
 
 concurrency:
   group: android-${{ github.ref }}
@@ -160,10 +164,14 @@ jobs:
           retention-days: 30
 
       - name: GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.github_release)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # Tag: the pushed tag, or for "Run workflow" v<version> (signed) / v<version>-preview.<code> (unsigned).
+          if [[ "$GITHUB_REF" != refs/tags/* ]]; then
+            if [ "${UNSIGNED_RELEASE:-}" = "true" ]; then GITHUB_REF_NAME="v${{ steps.ver.outputs.name }}-preview.${{ steps.ver.outputs.code }}"; else GITHUB_REF_NAME="v${{ steps.ver.outputs.name }}"; fi
+          fi
           FLAGS=""
           NOTES=""
           if [ "${UNSIGNED_RELEASE:-}" = "true" ] || [[ "$GITHUB_REF_NAME" == *-* ]]; then
