@@ -1,4 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
+import { checkLive, getPath } from '../../src/live-knobs.js';
+import { normalize, aggregate, suggestions } from '../../src/stats-aggregate.js';
+import { TUNING } from '../../src/tuning.js';
 
 /**
  * One SQLite Durable Object keeps the game summaries, the published live tuning and the admin lockout.
@@ -17,11 +20,8 @@ const PER_INSTALL_DAY = 150;   // nobody finishes more than this many games a da
 const ALL_DAY = 25_000;        // keeps the account inside the free plan's daily writes
 const KEEP_DAYS = 3 * 365;     // matches privacy.html ("up to 3 years")
 
-/** Top-level tuning keys the live config may change (rules and stats are left to code/tuning.json on purpose). */
-const LIVE_KEYS = ['skill', 'adaptive', 'pacing', 'weights', 'personalities', 'calibration'];
-
-const day = (t: number): string => new Date(t).toISOString().slice(0, 10);
 const str = (v: unknown, max: number): string | null => (typeof v === 'string' && v ? v.slice(0, max) : null);
+const day = (t: number): string => new Date(t).toISOString().slice(0, 10);
 
 async function hash(s: string): Promise<string> {
   const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
@@ -29,29 +29,7 @@ async function hash(s: string): Promise<string> {
 }
 
 export interface LiveConfig { v?: number; at?: string; note?: string; values: Record<string, unknown> }
-
-/** Checks a live tuning object. Returns the cleaned values and any problems (nothing is published with problems). */
-export function checkConfig(raw: unknown): { values: Record<string, unknown>; problems: string[] } {
-  const problems: string[] = [];
-  const values: Record<string, unknown> = {};
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { values, problems: ['The config must be a JSON object.'] };
-  if (JSON.stringify(raw).length > 30_000) problems.push('The config is too big (30 KB max).');
-  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
-    if (!LIVE_KEYS.includes(k)) { problems.push(`"${k}" can't be changed live (allowed: ${LIVE_KEYS.join(', ')}).`); continue; }
-    if (!v || typeof v !== 'object') { problems.push(`"${k}" must be an object.`); continue; }
-    if (k === 'weights') {
-      for (const [name, arr] of Object.entries(v as Record<string, unknown>)) {
-        if (!Array.isArray(arr) || arr.length !== 9 || arr.some((x) => typeof x !== 'number' || !Number.isFinite(x))) problems.push(`weights.${name} must be 9 numbers.`);
-      }
-    }
-    if (k === 'adaptive') {
-      const t = (v as Record<string, unknown>).targetWin;
-      if (t !== undefined && (typeof t !== 'number' || t < 0.3 || t > 0.8)) problems.push('adaptive.targetWin must be between 0.3 and 0.8.');
-    }
-    values[k] = v;
-  }
-  return { values, problems };
-}
+const PLATS = ['all', 'web', 'android'];
 
 type Row = Record<string, SqlStorageValue>;
 
@@ -129,7 +107,28 @@ export class Ops extends DurableObject<Env> {
     return 'ok';
   }
 
-  // ---- Games out (ops page) ----
+  // ---- Games out (the /admin page) ----
+
+  /**
+   * Everything the admin page's Watch views show, for one range and platform: the shared maths in
+   * src/stats-aggregate.js (the same code the Node report and tests use), plus games and players per day.
+   */
+  stats(days: number, plat: string): unknown {
+    if (!PLATS.includes(plat)) plat = 'all';
+    const from = day(Date.now() - (Math.max(1, Math.min(3650, days)) - 1) * 86_400_000);
+    const rows = this.all(`SELECT id, inst, app, plat, day, json FROM games WHERE day >= ?${plat === 'all' ? '' : ' AND plat = ?'} ORDER BY t`, ...(plat === 'all' ? [from] : [from, plat]));
+    const recs = normalize(rows.map((r) => ({ ...(JSON.parse(String(r.json)) as object), id: r.id, iid: r.inst, app: r.app, plat: r.plat, day: r.day })));
+    const live = this.config();
+    const targetWin = Number(getPath(live?.values ?? {}, 'adaptive.targetWin') ?? TUNING.adaptive.targetWin);
+    const A = aggregate(recs, { targetWin });
+    const byDay = new Map<string, { games: number; players: Set<string> }>();
+    for (const r of recs as { day: string; iid: string }[]) {
+      const d = byDay.get(r.day) ?? byDay.set(r.day, { games: 0, players: new Set() }).get(r.day)!;
+      d.games++; d.players.add(r.iid);
+    }
+    const perDay = [...byDay].map(([d, v]) => ({ day: d, games: v.games, players: v.players.size }));
+    return { A, suggestions: suggestions(A), perDay, from, totalGames: Number(this.one(`SELECT COUNT(*) AS n FROM games`)?.n ?? 0), cap: ALL_DAY };
+  }
 
   summary(days: number): unknown {
     const from = day(Date.now() - (Math.max(1, Math.min(3650, days)) - 1) * 86_400_000);
@@ -141,7 +140,7 @@ export class Ops extends DurableObject<Env> {
     };
   }
 
-  /** Raw games, oldest first, for the ops page to aggregate (it shares ops/aggregate.js with the Node report). */
+  /** Raw games, oldest first (the admin page's Export, for `node sim/ops-report.js`). */
   games(days: number, skip: number, lim: number): { rows: unknown[]; total: number } {
     const from = day(Date.now() - (Math.max(1, Math.min(3650, days)) - 1) * 86_400_000);
     const total = Number(this.one(`SELECT COUNT(*) AS n FROM games WHERE day >= ?`, from)?.n ?? 0);
@@ -168,7 +167,7 @@ export class Ops extends DurableObject<Env> {
 
   /** Checks and publishes the next version. Nothing is saved while there are problems. */
   publish(raw: unknown, note: string): { v?: number; problems: string[]; config?: string } {
-    const { values, problems } = checkConfig(raw);
+    const { values, problems } = checkLive(raw) as { values: Record<string, unknown>; problems: string[] };
     if (problems.length) return { problems };
     const v = Number(this.one(`SELECT MAX(v) AS v FROM configs`)?.v ?? 0) + 1;
     const at = Date.now();

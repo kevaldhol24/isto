@@ -1,7 +1,7 @@
 // Turns raw game records (game/stats.js) into the numbers we tune from.
-// Runs in the browser (ops/index.html) and in Node (sim/ops-report.js).
-import { throwOdds, THROWS } from '../src/engine.js';
-import { firstChance } from '../src/adaptive.js';
+// Runs in the ops Worker (server/, the /admin page's numbers) and in Node (sim/ops-report.js, tests).
+import { throwOdds, THROWS } from './engine.js';
+import { firstChance } from './adaptive.js';
 
 /** Rows with the game record nested under `data` ({id, iid, app, plat, created_at, data}) or flat records -> flat records. */
 export function normalize(rows) {
@@ -53,7 +53,7 @@ function rateRow(label, games, extra = {}) {
 }
 
 /**
- * Everything the ops page shows. opts.targetWin is the adaptive target (TUNING.adaptive.targetWin).
+ * Everything the admin page shows. opts.targetWin is the adaptive target (TUNING.adaptive.targetWin).
  */
 export function aggregate(records, { targetWin = 0.55 } = {}) {
   const all = records;

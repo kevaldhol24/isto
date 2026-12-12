@@ -1,4 +1,4 @@
-// Made-up but realistic records, so the ops page can be checked before real data exists.
+// Made-up but realistic records, so the /admin page and reports can be checked before real data exists.
 // Uses the real rating and matching code; game results are drawn from each simulated
 // player's true strength, with small deliberate errors so the suggestions have something to say.
 import { newProfile, recordGame, pickOpponent, botRating, firstChance, isProvisional } from '../src/adaptive.js';

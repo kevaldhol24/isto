@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalize, aggregate, suggestions, wilson } from '../ops/aggregate.js';
-import { demoRecords } from '../ops/demo.js';
+import { normalize, aggregate, suggestions, wilson } from '../src/stats-aggregate.js';
+import { demoRecords } from '../sim/demo-stats.js';
 
 test('ops aggregation on demo records', () => {
   const recs = normalize(demoRecords({ installs: 120, seed: 3 }));

@@ -4,7 +4,7 @@
 // No names, no email, no device ids, no location. The player can switch sending
 // off, or delete what was sent, in Settings. Records wait in a local queue and are
 // sent in batches, so offline games are sent later. The same Worker serves the
-// live tuning published from the ops page (liveTuning()).
+// live tuning published from the admin page on the Worker (/admin) (liveTuning()).
 import { TUNING } from '../src/tuning.js';
 
 const QKEY = 'ishto.statsQueue', IKEY = 'ishto.installId', KKEY = 'ishto.installKey', MAX_QUEUE = 300;
@@ -92,7 +92,7 @@ export async function forgetMe() {
   } catch { return false; }
 }
 
-/** The live tuning published from the ops page (or null). Times out fast so a slow network never delays the game. */
+/** The live tuning published from the admin page on the Worker (/admin) (or null). Times out fast so a slow network never delays the game. */
 export async function liveTuning(ms = 2500) {
   if (!base() || !TUNING.stats?.liveTuning) return null;
   try {

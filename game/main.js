@@ -47,7 +47,7 @@ const ratingHistory = () => [store.get('ratingStart', null) ?? profile.history[0
 
 /* ------------------------------------------------------------------ boot */
 $('defs').innerHTML = defsSVG();
-// tuning.json first, then the live tuning published from the ops page on top (D-015).
+// tuning.json first, then the live tuning published from the admin page on top (D-015).
 fetch('tuning.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).then((j) => { if (j) applyTuning(j); }).catch(() => {})
   .then(() => Stats.liveTuning()).then((live) => { if (live) applyTuning(live); }).then(() => Stats.flush());
 
