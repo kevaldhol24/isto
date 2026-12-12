@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<!-- Store artwork, rendered by make-store-art.cjs. Served from the repo root so it can use the game's own art.
+     ?feature            -> 1024x500 Play feature graphic
+     ?shot=<file>&h=..&s=..  -> 1080x1920 framed screenshot (raw shot from store/raw/) -->
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="../../game/fonts/fonts.css">
+<link rel="stylesheet" href="../../game/styles.css">
+<style>
+  html, body { margin: 0; background: #140809; overflow: hidden; }
+  .bgcloth { position: absolute; inset: 0; background:
+      radial-gradient(120% 80% at 50% 20%, #5a1420 0%, #2a0a10 55%, #140809 100%); }
+  .bgcloth::after { content: ''; position: absolute; inset: 0; opacity: .07; background:
+      repeating-linear-gradient(45deg, #f6c445 0 1.5px, transparent 1.5px 34px),
+      repeating-linear-gradient(-45deg, #f6c445 0 1.5px, transparent 1.5px 34px); }
+  .stitch { position: absolute; inset: 22px; border: 3px dashed #f6c44566; border-radius: 28px; }
+  /* feature graphic */
+  #feature { position: relative; width: 1024px; height: 500px; overflow: hidden; }
+  #feature .copy { position: absolute; left: 70px; top: 0; bottom: 0; display: flex; flex-direction: column; justify-content: center; width: 470px; }
+  #feature .logo { font-size: 150px; line-height: .9; }
+  #feature .tagl { margin-top: 22px; font: 500 28px/1.3 "Hind Vadodara"; color: #fbf0dc; }
+  #feature .tagl b { color: #f6c445; font-weight: 600; }
+  #feature .hero { position: absolute; right: 24px; top: -6px; width: 470px; height: 470px; }
+  #feature .hero-board, #feature .hero-shells span { animation: none; }
+  /* screenshot frame */
+  #shot { position: relative; width: 1080px; height: 1920px; overflow: hidden; }
+  #shot .cap { position: absolute; top: 120px; left: 70px; right: 70px; text-align: center; }
+  #shot h1 { margin: 0; font: 400 96px/1.05 "Yatra One"; background: var(--gold); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 4px 0 #6b2a08); }
+  #shot p { margin: 22px auto 0; font: 500 40px/1.35 "Hind Vadodara"; color: #f1dcc2; max-width: 27ch; }
+  #shot .phone { position: absolute; left: 50%; top: 480px; width: 740px; height: 1480px; transform: translateX(-50%);
+      border-radius: 70px; padding: 18px; background: linear-gradient(160deg, #3b2a24, #120a08); box-shadow: 0 0 0 2px #f6c44544, 0 50px 90px #000c; }
+  #shot .phone img { width: 100%; height: 100%; object-fit: cover; object-position: top; border-radius: 54px; display: block; }
+</style></head>
+<body>
+<div id="defs"></div>
+<script type="module">
+  import { defsSVG, boardSVG, pieceSVG, shellSVG, cellCenter, B, COLORS } from '../../game/art.js';
+  const q = new URLSearchParams(location.search);
+  document.getElementById('defs').innerHTML = defsSVG();
+  if (q.has('feature')) {
+    const pieces = [[0, 22], [0, 17], [1, 7], [1, 2], [2, 10], [3, 18], [3, 14], [0, 12]].map(([c, cell]) => {
+      const p = cellCenter(cell);
+      return `<span class="hp" style="left:${(p.x / B.size) * 100}%;top:${(p.y / B.size) * 100}%">${pieceSVG(c)}</span>`;
+    }).join('');
+    const shells = [[10, 70, 20, true], [24, 84, -30, false], [78, 82, 60, true], [90, 64, -12, false]].map(([x, y, r, up]) =>
+      `<span style="left:${x}%;top:${y}%;transform:rotate(${r}deg)">${shellSVG(up)}</span>`).join('');
+    document.body.insertAdjacentHTML('beforeend', `<div id="feature"><div class="bgcloth"></div>
+      <div class="hero"><div class="hero-board">${boardSVG({ 0: COLORS[0].base, 2: COLORS[1].base, 1: COLORS[2].base, 3: COLORS[3].base })}${pieces}</div><div class="hero-shells">${shells}</div></div>
+      <div class="copy"><h1 class="logo">Ishto</h1><div class="tagl">The cowrie race of Gujarat.<br><b>Chowka Bara · Ashta Chamma</b></div></div></div>`);
+  } else {
+    document.body.insertAdjacentHTML('beforeend', `<div id="shot"><div class="bgcloth"></div><div class="stitch"></div>
+      <div class="cap"><h1>${q.get('h')}</h1><p>${q.get('s')}</p></div>
+      <div class="phone"><img src="../../store/raw/${q.get('shot')}"></div></div>`);
+  }
+  document.fonts.ready.then(() => { document.body.dataset.ready = '1'; });
+</script>
+</body></html>

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Ishto</string>
+    <string name="title_activity_main">Ishto</string>
+    <string name="package_name">com.kditlabs.ishto</string>
+    <string name="custom_url_scheme">com.kditlabs.ishto</string>
+</resources>

@@ -7,6 +7,7 @@ import { TUNING, applyTuning } from '../src/tuning.js';
 import { B, COLORS, CHARACTERS, cellCenter, defsSVG, boardSVG, pieceSVG, shellSVG, avatarSVG, humanAvatarSVG, esc } from './art.js';
 import { sfx, unlockAudio, setSound, buzz } from './audio.js';
 import * as Stats from './stats.js';
+import { onBackButton, isNative, platform } from './native.js';
 
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -1014,5 +1015,15 @@ function renderHowto() {
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveGame(); });
 show('home');
 if (!store.get('seenHowto', false)) { store.set('seenHowto', true); setTimeout(() => openSheet('howto'), 600); }
+// Android back button (app only): close a sheet, pause a game, or step back to home.
+onBackButton(() => {
+  if (openSheetId === 'final') { $('homeBtn').click(); return true; }
+  if (openSheetId) { sfx.tap(); closeSheet(); return true; }
+  const on = document.querySelector('.screen.on')?.id;
+  if (on === 'play') { $('pauseBtn').click(); return true; }
+  if (on && on !== 'home') { sfx.tap(); show('home'); return true; }
+  return false;
+});
+if (isNative) console.info(`[ishto] ready on ${platform}`);  // the Android CI smoke test looks for this line
 window.__ishto = { get G() { return G; }, startGame, buildConfig, setup, settings, choose, doThrowInput, petals };
 try { screen.orientation?.lock?.('portrait').catch(() => {}); } catch {}

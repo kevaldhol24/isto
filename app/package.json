@@ -1,0 +1,24 @@
+{
+  "name": "ishto-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Android app shell for Ishto (Capacitor). The game itself lives in the repo root.",
+  "scripts": {
+    "build:web": "node build-web.js",
+    "sync": "node build-web.js && cap sync android",
+    "open": "cap open android"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/splash-screen": "^9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.0"
+  },
+  "type": "module"
+}

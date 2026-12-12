@@ -10,6 +10,7 @@ This repo has:
 - **bots** from random to a two-throw lookahead expert, with a **0–100 skill knob**, **personalities** and **quiet difficulty matching** (`src/`),
 - a **simulation harness** that plays tens of thousands of games to tune and measure the bots (`sim/`),
 - `tuning.json`: retune bots and difficulty after launch without code changes,
+- the **Android app** for Google Play (`app/`, Capacitor) and its build pipeline (`.github/workflows/android.yml`); see `docs/ANDROID.md` and `docs/PLAYSTORE.md`,
 - the first browser prototype (`prototype/index.html`, reference only).
 
 ```
