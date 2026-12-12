@@ -24,7 +24,8 @@ One entry per task or session, **newest at the top**. Append; never rewrite hist
 **Why:** Keval: "can we do same as we do for Getaway and publish on Cloudflare?" Getaway keeps the game on GitHub Pages and runs stats, live tuning and admin on a Cloudflare Worker (D-015).
 **How:** Typed with `@cloudflare/workers-types` (`npx tsc --noEmit` clean). Durable Object RPC returns are cast at the call site (complex return types collapse to `never`).
 **Result / feedback:** Ran the Worker locally with `wrangler dev`: inserts, duplicate ignored, wrong origin 403, wrong admin key 401, publish/validation/`/config`, forget with wrong and right key. End to end in Playwright: finished a game → record arrived → ops page loaded it → published live tuning (targetWin 0.57) → reloaded game applied it → "Delete my stats" removed it. `npm test` 18/18.
-**Next:** Keval adds the three secrets to the isto repo; then deploy with `git push origin main:deploy/ops`. Contact email still a placeholder in the legal pages.
+**Next:** Keval adds the three secrets to the isto repo; then deploy with `git push origin main:deploy/ops`.
+**Later the same day:** Keval added the secrets and gave the contact email (hello@kditlabs.com, now in privacy.html and terms.html). PR #4 merged and the Worker deployed from `deploy/ops`.
 
 ## 2026-12-12: Published (PR 1 + PR 2 merged), anonymous game stats, ops page, privacy and terms
 **Phase:** G1 → launch prep · **PR:** stats-ops
