@@ -8,8 +8,8 @@ Everything for **Main store listing** and **App content** in Play Console. Chara
 - **Category:** Game › Board
 - **Tags (pick up to 5):** Board, Strategy, Family, Casual, Offline
 - **Contact email:** hello@kditlabs.com (shown publicly)
-- **Website:** https://kevaldhol24.github.io/isto/
-- **Privacy policy:** https://kevaldhol24.github.io/isto/privacy.html
+- **Website:** https://ishto.keval-dhol08.workers.dev/
+- **Privacy policy:** https://ishto.keval-dhol08.workers.dev/privacy.html
 
 ## Full description (4000)
 ```
@@ -47,7 +47,7 @@ How to play is in the menu any time. Enjoy the game!
 Upload the screenshots in file order: 1 board, 2 throw, 3 characters, 4 capture/rules, 5 rating, 6 home.
 
 ## App content answers
-- **Privacy policy:** https://kevaldhol24.github.io/isto/privacy.html
+- **Privacy policy:** https://ishto.keval-dhol08.workers.dev/privacy.html
 - **Ads:** No, the app does not contain ads.
 - **App access:** All functionality is available without special access (no login).
 - **Content rating (IARC questionnaire):** Category *Game*. Violence: none. Fear: none. Sexuality: none. Language: none. Controlled substances: none. Crude humour: none. **Gambling: no** (the shells are dice; there is no betting, real money or simulated casino). Users interact / share content: no (no online play, no chat). Shares location: no. Digital purchases: no. Expected result: **Everyone / PEGI 3 / IARC 3+**.

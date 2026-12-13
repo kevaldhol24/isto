@@ -1,6 +1,6 @@
 # Android app: how it is built
 
-The Android app is a thin **Capacitor 9** shell around the same web game GitHub Pages serves. The game code is not forked: `app/build-web.js` copies `index.html`, `game/`, `src/`, `tuning.json`, the manifest and the legal pages into `app/www`, and Capacitor packs that into the APK/AAB. Why Capacitor and not a TWA: D-016. Publishing steps: `docs/PLAYSTORE.md`.
+The Android app is a thin **Capacitor 9** shell around the same web game the `ishto` Worker serves. The game code is not forked: `app/build-web.js` copies `index.html`, `game/`, `src/`, `tuning.json`, the manifest and the legal pages into `app/www`, and Capacitor packs that into the APK/AAB. Why Capacitor and not a TWA: D-016. Publishing steps: `docs/PLAYSTORE.md`.
 
 ## Layout
 | Path | What |

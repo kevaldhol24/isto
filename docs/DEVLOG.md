@@ -13,6 +13,17 @@ One entry per task or session, **newest at the top**. Append; never rewrite hist
 **Next:** what's left or next up
 ```
 
+## 2026-12-13: The game moves to Cloudflare
+**Phase:** launch · **PR:** cloudflare-site
+**What:**
+- `web/`: the `ishto` Worker. Static assets from `web/public` (copied by `web/build.js`: game, engine, tuning, legal pages; `_headers` for caching), `/health`. Address https://ishto.keval-dhol08.workers.dev.
+- `.github/workflows/site.yml` replaces `pages.yml`: tests → build → `wrangler deploy` → checks the live address answers → only then GitHub Pages becomes a redirect (index, privacy, terms, 404) to Cloudflare that keeps the path, query and hash.
+- Ops Worker `ORIGINS` allows the new address (takes effect at the next ops deploy). Play listing URLs point to Cloudflare.
+**Why:** Keval: "move the game itself to cloudflare instead of github pages", then online multiplayer with a Cloudflare relay (same Worker, D-020).
+**How:** Checked with `wrangler dev`: home and a game against the computer at 390 wide, no console errors; `/health`; cache headers.
+**Result / feedback:** `npm test` green, `tsc --noEmit` clean in `web/`.
+**Next:** online rooms in the same Worker.
+
 ## 2026-12-13: Read-only stats dashboard; the ops Worker only receives stats
 **Phase:** launch · **PR:** ops-stats-dashboard
 **What:**

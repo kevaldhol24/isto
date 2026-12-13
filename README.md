@@ -2,7 +2,7 @@
 
 Ishto (also called Chowka Bara or Ashta Chamma) is a traditional Gujarati race game for 2 to 4 players. You throw four cowrie shells and race four pawns round a 5x5 board to the centre, capturing opponents on the way.
 
-**Play:** https://kevaldhol24.github.io/isto/ (GitHub Pages, from `main`).
+**Play:** https://ishto.keval-dhol08.workers.dev/ (Cloudflare Worker in `web/`, deployed from `main`; the old GitHub Pages address redirects there).
 
 This repo has:
 - the **game** (`index.html`, `game/`): a static web app with no build step,

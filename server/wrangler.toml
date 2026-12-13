@@ -18,9 +18,9 @@ tag = "v1"
 new_sqlite_classes = ["Ops"]
 
 [vars]
-# Comma-separated origins allowed to send games (the web game on GitHub Pages).
-# The Android app (https://localhost) is always allowed to send games.
-ORIGINS = "https://kevaldhol24.github.io"
+# Comma-separated origins allowed to send games: the web game on Cloudflare (D-020) and, for old cached
+# copies, GitHub Pages. The Android app (https://localhost) is always allowed to send games.
+ORIGINS = "https://ishto.keval-dhol08.workers.dev,https://kevaldhol24.github.io"
 
 # The admin page's fonts (the game's own Yatra One and Hind Vadodara, SIL OFL), served from /admin/fonts/.
 [[rules]]
