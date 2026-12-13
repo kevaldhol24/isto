@@ -31,6 +31,7 @@
       <div class="home-actions">
         <button class="btn primary big" id="continueBtn" hidden>Continue game</button>
         <button class="btn primary big" id="playBtn">Play the computer</button>
+        <button class="btn big" id="onlineBtn">Play online</button>
         <button class="btn big" id="passBtn">Pass and play</button>
         <div class="row-btns">
           <button class="btn" id="howBtn">How to play</button>
@@ -82,6 +83,48 @@
       <div class="opt"><span>Capture before entering the inner ring</span><button class="switch" id="killOpt" role="switch" aria-checked="true"><i></i></button></div>
     </details>
     <button class="btn primary big" id="startBtn">Start</button>
+  </div>
+</section>
+
+<!-- ONLINE (D-021) -->
+<section id="online" class="screen" aria-label="Play online">
+  <header class="bar">
+    <button class="btn icon ghost" id="onBack" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <h2>Play online</h2><span></span>
+  </header>
+  <div class="setup-in" id="onStart">
+    <h3><label for="onName">Your name</label></h3>
+    <input class="txt" id="onName" maxlength="14" autocomplete="nickname" placeholder="Your name">
+    <h3>Your colour</h3>
+    <div class="swatches" id="onSwatch" role="radiogroup" aria-label="Your colour"></div>
+    <button class="btn primary big" id="onCreate">Create a room</button>
+    <p class="hint">Then share the code with up to three friends.</p>
+    <h3><label for="onCode">Join a friend's room</label></h3>
+    <div class="join-row">
+      <input class="txt code" id="onCode" maxlength="5" placeholder="CODE" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text">
+      <button class="btn big" id="onJoin">Join</button>
+    </div>
+    <p class="hint err" id="onMsg" role="alert"></p>
+    <details class="rules-box">
+      <summary>Rules for rooms you create</summary>
+      <div class="opt"><span>Shells</span><div class="seg small" id="onShell"><button data-v="0.4">Realistic</button><button data-v="0.5">Fair 50/50</button></div></div>
+      <div class="opt"><span>Capture before entering the inner ring</span><button class="switch" id="onKill" role="switch"><i></i></button></div>
+    </details>
+  </div>
+  <div class="setup-in" id="onLobby" hidden>
+    <div class="room-card">
+      <span>Room code</span>
+      <b id="lbCode" class="num"></b>
+      <button class="btn" id="lbShare">Share invite</button>
+    </div>
+    <h3>Players <span id="lbCount"></span></h3>
+    <div class="lobby-list" id="lbPlayers"></div>
+    <h3>Your colour</h3>
+    <div class="swatches" id="lbSwatch" role="radiogroup" aria-label="Your colour"></div>
+    <p class="hint" id="lbRules"></p>
+    <p class="hint" id="lbHint" aria-live="polite"></p>
+    <button class="btn primary big" id="lbStart">Start game</button>
+    <button class="btn big ghost" id="lbLeave">Leave room</button>
   </div>
 </section>
 

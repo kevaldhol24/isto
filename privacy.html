@@ -40,16 +40,19 @@
 
 <h2>What stays on your device</h2>
 <p>The game stores these on your phone or in your browser only. We never receive them:</p>
-<ul><li>your settings (sound, vibration, speed, tips);</li><li>your rating and its history, and games won and played;</li><li>a game in progress, so you can continue later;</li><li>stats waiting to be sent while you are offline;</li><li>two random values used only for the stats: an ID, and a key that proves a "Delete my stats" request comes from your device.</li></ul>
+<ul><li>your settings (sound, vibration, speed, tips);</li><li>your rating and its history, and games won and played;</li><li>a game in progress, so you can continue later;</li><li>stats waiting to be sent while you are offline;</li><li>two random values used only for the stats: an ID, and a key that proves a "Delete my stats" request comes from your device;</li><li>a random value that lets you back into your seat in an online room after a reload, and the name and colour you last used online.</li></ul>
 <p>Uninstalling the app, or clearing the site's data in your browser, deletes all of it.</p>
 
+<h2>Online rooms</h2>
+<p>When you play online, the room server receives the name you type for that room, your colour and your moves, and shows them to the other players in the room. There is no chat. The server keeps a room only while it is in use and deletes it after a day without activity; it does not keep IP addresses. Online rooms run on Cloudflare. Share the room code only with people you want to play with.</p>
+
 <h2>Anonymous game stats</h2>
-<p>When a game against the computer or a pass-and-play game finishes, and the setting is on, the game sends one summary:</p>
+<p>When a game finishes (against the computer, online or pass and play), and the setting is on, the game sends one summary:</p>
 <table><tr><th>What</th><th>Why</th></tr>
 <tr><td>A random ID made by the game on your device (not linked to your phone, Google account, advertising ID or anything else)</td><td>To count how many people play and how ratings change over many games</td></tr>
 <tr><td>Game details: difficulty, number of players, computer characters and their ratings, who won, your rating before and after, number of throws, captures, how long the game took, how many times each throw came up for each player, whether the turn timer ran out</td><td>To check that the difficulty levels and ratings are fair, and that the shells match real cowrie odds</td></tr>
 <tr><td>App version and platform (Android or web), date and time</td><td>To compare versions after a change</td></tr></table>
-<p>We do <b>not</b> collect your name, email, phone number, contacts, photos, location, advertising ID, device ID or the names typed in pass-and-play. We do not store IP addresses with the stats. Stats are stored on Cloudflare (our hosting provider for the stats server), which processes them for us under its own security and privacy terms. The stats server does not keep IP addresses. Network traffic is encrypted (HTTPS).</p>
+<p>We do <b>not</b> collect your name, email, phone number, contacts, photos, location, advertising ID, device ID or the names typed in pass-and-play or online. We do not store IP addresses with the stats. Stats are stored on Cloudflare (our hosting provider for the stats server), which processes them for us under its own security and privacy terms. The stats server does not keep IP addresses. Network traffic is encrypted (HTTPS).</p>
 <p>We use the stats only to improve Ishto, mainly to tune the computer players and the rating system. We do not sell them, share them with advertisers, or use them to build profiles of people. We may publish overall figures, such as "players win 55% of Adaptive games".</p>
 <p>We keep game summaries for up to 3 years, then delete them or keep only totals.</p>
 

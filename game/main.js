@@ -8,6 +8,7 @@ import { B, COLORS, CHARACTERS, cellCenter, defsSVG, boardSVG, pieceSVG, shellSV
 import { sfx, unlockAudio, setSound, buzz } from './audio.js';
 import * as Stats from './stats.js';
 import { onBackButton, isNative, platform } from './native.js';
+import { RoomLink, createRoom, roomExists, cleanCode, CODE_RE, serverBase } from './online.js';
 
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -119,6 +120,7 @@ function heroArt() {
 heroArt();
 $('playBtn').onclick = () => { setup.mode = 'bot'; openSetup(); };
 $('passBtn').onclick = () => { setup.mode = 'pass'; openSetup(); };
+$('onlineBtn').onclick = () => { unlockAudio(); openOnline(); };
 $('howBtn').onclick = () => openSheet('howto');
 $('homeSettings').onclick = () => openSheet('settings');
 $('continueBtn').onclick = () => { const s = store.get('save', null); if (s) startGame(s.cfg, s); };
@@ -224,7 +226,7 @@ async function wait(ms) {
 function serializeState(s) { return { n: s.n, seat: [...s.seat], pos: [...s.pos], kills: [...s.kills], cur: s.cur, winner: s.winner, throws: s.throws }; }
 function restoreState(o) { const s = newGame(o.n, o.seat); s.pos.set(o.pos); s.kills.set(o.kills); s.cur = o.cur; s.winner = o.winner; s.throws = o.throws; return s; }
 function playedMs() { return G ? G.stats.ms + (performance.now() - G.startedAt) : 0; }
-function saveGame() { if (G && G.s.winner === -1) store.set('save', { cfg: G.cfg, state: serializeState(G.s), stats: { ...G.stats, ms: playedMs() } }); }
+function saveGame() { if (G && G.cfg.mode !== 'online' && G.s.winner === -1) store.set('save', { cfg: G.cfg, state: serializeState(G.s), stats: { ...G.stats, ms: playedMs() } }); }
 
 function startGame(cfg, saved) {
   closeSheet();
@@ -236,10 +238,12 @@ function startGame(cfg, saved) {
       saved?.stats || { throws: cfg.players.map(() => 0), caps: cfg.players.map(() => 0), lost: cfg.players.map(() => 0), eights: cfg.players.map(() => 0), fours: cfg.players.map(() => 0) }),
     startedAt: performance.now(),
     shells: [true, false, true, false],
+    online: { resume: saved?.resume || null }, seq: saved?.seq ?? 0, // online rooms only (D-021)
   };
-  if (saved) G.stats.resumed = true;
+  if (saved && !saved.fresh) G.stats.resumed = true;
   paused = false;
   show('play');
+  VIEW = cfg.mode === 'online' ? cfg.seats[cfg.me] : 0;
   buildBoard();
   renderPlayers();
   layoutPieces(false);
@@ -250,10 +254,16 @@ function startGame(cfg, saved) {
 }
 
 /* ------------------------------------------------------------------ board & pieces */
+// Online, each player sees the board from their own seat (D-021). The engine's cells never change:
+// only drawing and tapping go through the view rotation. Seat 0 is the bottom of the screen.
+let VIEW = 0;
+const rotCell = (cell, k) => { let r = (cell / 5) | 0, c = cell % 5; for (let i = 0; i < k; i++) [r, c] = [c, 4 - r]; return r * 5 + c; };
+const cellXY = (cell) => cellCenter(VIEW ? rotCell(cell, (4 - VIEW) % 4) : cell);
+const vseat = (seat) => (seat - VIEW + 4) % 4;
 let pieceEls = [];
 function buildBoard() {
   const seatColors = {};
-  G.cfg.players.forEach((p, i) => { seatColors[G.s.seat[i]] = COLORS[p.color].base; });
+  G.cfg.players.forEach((p, i) => { seatColors[vseat(G.s.seat[i])] = COLORS[p.color].base; });
   $('board').innerHTML = boardSVG(seatColors);
   $('pieces').innerHTML = '';
   pieceEls = [];
@@ -287,8 +297,8 @@ function cluster(n) {
 }
 // Finished pieces sit around the home medallion on their own side.
 function homeSpot(seat, i) {
-  const c = cellCenter(12);
-  const side = [[0, 1], [-1, 0], [0, -1], [1, 0]][seat];
+  const c = cellXY(12);
+  const side = [[0, 1], [-1, 0], [0, -1], [1, 0]][vseat(seat)];
   const along = (i - 1.5) * 15;
   return { x: c.x + side[0] * 30 + (side[1] ? along : 0), y: c.y + side[1] * 30 + (side[0] ? along : 0) + 6, scale: 0.5 };
 }
@@ -306,13 +316,14 @@ function targets() {
     }
   }
   for (const [cell, list] of byCell) {
-    const c = cellCenter(cell), { offs, scale } = cluster(list.length);
+    const c = cellXY(cell), { offs, scale } = cluster(list.length);
     list.forEach((i, j) => { out[i] = { x: c.x + offs[j][0], y: c.y + offs[j][1], scale }; });
   }
   return out;
 }
 const tf = (p, u, lift = 0, extraScale = 1) => `translate(${(p.x - 25) * u}px, ${(p.y - 58 - lift) * u}px) scale(${p.scale * extraScale})`;
 function layoutPieces(animate = true, skip = -1) {
+  if (!G) return;
   const t = targets(), u = unit();
   pieceEls.forEach((el, i) => {
     if (i === skip) return;
@@ -332,7 +343,7 @@ async function hopAlong(i, cells, finalSpot) {
   let from = currentSpot(el);
   for (let j = 0; j < cells.length; j++) {
     const last = j === cells.length - 1;
-    const c = cellCenter(cells[j]);
+    const c = cellXY(cells[j]);
     const to = last && finalSpot ? finalSpot : { x: c.x, y: c.y + 4, scale: 0.92 };
     const mid = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2, scale: (from.scale + to.scale) / 2 };
     const d = reduced ? 1 : Math.max(110, 190 * speed());
@@ -371,7 +382,7 @@ async function flyHome(i, to) {
 
 function sparkle(cell, color = '#fff3cf', n = 14) {
   if (reduced) return;
-  const c = cellCenter(cell), u = unit(), layer = $('pieces');
+  const c = cellXY(cell), u = unit(), layer = $('pieces');
   for (let k = 0; k < n; k++) {
     const s = document.createElement('i');
     s.className = 'spark';
@@ -396,11 +407,11 @@ function renderPlayers() {
   const s = G.s, rows = { a: { left: '', right: '' }, b: { left: '', right: '' } };
   G.cfg.players.forEach((p, i) => {
     const c = COLORS[p.color].base, seat = s.seat[i];
-    const [row, side] = SLOT[seat];
+    const [row, side] = SLOT[vseat(seat)];
     const av = p.kind === 'bot' ? avatarSVG(p.character, p.color) : humanAvatarSVG(p.color, p.name);
     rows[row][side] = `<div class="pl ${p.kind} ${side}" id="pl${i}" style="--c:${c}">
       <div class="av">${av}</div>
-      <div class="meta"><span class="nm">${esc(p.name)}${G.cfg.mode === 'bot' ? `<small class="rt">${p.kind === 'bot' ? (p.rating ?? botRating(p.skill, p.personality)) : ratingTxt()}</small>` : ''}</span><span class="pips" id="pp${i}"></span></div>
+      <div class="meta"><span class="nm">${esc(p.name)}${G.cfg.mode === 'online' ? ' <small class="away-tag">away</small>' : ''}${G.cfg.mode === 'bot' ? `<small class="rt">${p.kind === 'bot' ? (p.rating ?? botRating(p.skill, p.personality)) : ratingTxt()}</small>` : ''}</span><span class="pips" id="pp${i}"></span></div>
       <div class="bubble" id="bb${i}"></div></div>`;
   });
   const fill = (r) => (r.left || '<div class="pl empty left"></div>') + (r.right || '<div class="pl empty right"></div>');
@@ -409,6 +420,7 @@ function renderPlayers() {
   updatePlayers();
 }
 function updatePlayers() {
+  if (!G) return;
   const s = G.s;
   G.cfg.players.forEach((p, i) => {
     let home = 0;
@@ -420,6 +432,7 @@ function updatePlayers() {
   });
 }
 function say(pl, event) {
+  if (!G) return;
   const p = G.cfg.players[pl];
   if (p.kind !== 'bot') return;
   const lines = CHARACTERS[p.character].lines[event];
@@ -521,7 +534,7 @@ async function throwShells(sh) {
 let timer = null;
 function startTimer(pl, onExpire) {
   stopTimer();
-  const secs = TUNING.pacing.turnSeconds;
+  const secs = G?.cfg.mode === 'online' ? TUNING.online.turnSeconds : TUNING.pacing.turnSeconds;
   const el = $('pl' + pl);
   if (!secs || !el) return;
   const T = { el, left: secs * 1000, last: performance.now(), raf: 0, fired: false };
@@ -551,7 +564,9 @@ function stopTimer() {
   timer = null;
 }
 function onTimeout(kind, pl, roll, moves) {
+  if (!G) return;
   if (G) G.stats.timeouts++;
+  if (G?.cfg.mode === 'online') { if (G.cfg.players[pl].name === 'You') { sfx.turn(); haptic([30, 60, 30]); toast('Your turn: the room plays for you soon'); } return; }
   if (TUNING.pacing.onTimeout === 'auto') {
     if (kind === 'throw') doThrowInput();
     else choose(makeBot({ type: 'heuristic' }).choose(G.s, G.cfg.rules, roll, moves, rand));
@@ -632,12 +647,12 @@ function hot(o, on) {
   g.innerHTML = '';
   for (const el of pieceEls) el.classList.toggle('lift', on && el._opt === o);
   if (!on) return;
-  const c = cellCenter(o.cell), ring = document.createElement('i');
+  const c = cellXY(o.cell), ring = document.createElement('i');
   ring.className = 'ghost-t hot' + (o.cap ? ' cap' : '') + (o.home ? ' homeT' : '');
   ring.style.left = c.x * u + 'px'; ring.style.top = c.y * u + 'px';
   g.append(ring);
   o.steps.slice(0, -1).forEach((cell, j) => {
-    const p = cellCenter(cell), t = document.createElement('i');
+    const p = cellXY(cell), t = document.createElement('i');
     t.className = 'trail';
     t.style.left = p.x * u + 'px'; t.style.top = (p.y + 4) * u + 'px';
     g.append(t);
@@ -657,7 +672,8 @@ function cellAt(e) {
   const r = $('boardWrap').getBoundingClientRect(), u = r.width / B.size;
   const x = (e.clientX - r.left) / u - B.pad, y = (e.clientY - r.top) / u - B.pad;
   if (x < 0 || y < 0 || x >= 5 * B.cell || y >= 5 * B.cell) return -1;
-  return ((y / B.cell) | 0) * 5 + ((x / B.cell) | 0);
+  const cell = ((y / B.cell) | 0) * 5 + ((x / B.cell) | 0);
+  return VIEW ? rotCell(cell, VIEW) : cell;
 }
 // Tap a movable piece, or anywhere on the square it stands on. Never its destination.
 function optionFor(e) {
@@ -729,8 +745,28 @@ async function loop(token) {
     updatePlayers();
     updateLock(pl);
     const human = P.kind === 'human';
-    // ---- throw
-    if (human) {
+    // ---- throw (online: the room throws; we only ask it to, on our turn)
+    const online = G.cfg.mode === 'online', mine = online && pl === G.cfg.me;
+    let ev = null;
+    if (online) {
+      if (G.online.resume) { ev = G.online.resume; G.online.resume = null; }
+      else {
+        if (mine) {
+          setTray(true, `<i></i><b>Your throw</b>`, color);
+          $('trayHint').textContent = 'Tap to throw';
+          sfx.turn(); tip('throw');
+          pendingThrow = () => { if (!NET?.send({ t: 'throw' })) toast('Reconnecting…'); };
+        } else {
+          setTray(false, `<i></i><b>${esc(P.name)}</b>is throwing…`, color);
+        }
+        startTimer(pl, () => onTimeout('throw', pl));
+        ev = await NET.next();
+        if (!live()) return;
+        pendingThrow = null; stopTimer();
+        $('coach').hidden = true;
+        if (ev.t !== 'threw' || ev.pl !== pl) { resync(); return; }
+      }
+    } else if (human) {
       setTray(true, `<i></i><b>${esc(P.name === 'You' ? 'Your throw' : P.name + "'s throw")}</b>`, color);
       $('trayHint').textContent = 'Tap to throw';
       if (G.cfg.mode === 'pass' || P.name === 'You') sfx.turn();
@@ -746,13 +782,13 @@ async function loop(token) {
       if (!live()) return;
     }
     setTray(false, $('trayLabel').innerHTML, color);
-    const sh = [0, 1, 2, 3].map(() => rand() < G.cfg.rules.p);
+    const sh = ev ? ev.shells : [0, 1, 2, 3].map(() => rand() < G.cfg.rules.p);
     const up = sh.filter(Boolean).length, roll = up || 8;
     G.shells = sh;
     $('rNum').textContent = ''; $('rTxt').textContent = '';
     await throwShells(sh);
     if (!live()) return;
-    s.throws++;
+    if (!ev?.resumed) s.throws++;
     G.stats.throws[pl]++;
     G.stats.rolls[roll] = (G.stats.rolls[roll] || 0) + 1;
     G.stats.rollsBy[pl][roll] = (G.stats.rollsBy[pl][roll] || 0) + 1;
@@ -769,16 +805,33 @@ async function loop(token) {
     if (!live()) return;
 
     // ---- move
-    const moves = legalMoves(s, G.cfg.rules, roll);
+    const moves = ev ? ev.moves : legalMoves(s, G.cfg.rules, roll);
     let captured = 0;
     if (!moves.length) {
       sfx.nope();
-      toast(`${human && P.name === 'You' ? 'No move for you' : 'No move for ' + P.name} with a ${roll}`);
+      toast(`${P.name === 'You' ? 'No move for you' : 'No move for ' + P.name} with a ${roll}`);
       await wait(900);
     } else {
       let k;
       const uniq = moves.length;
-      if (human) {
+      let mv = null;
+      if (online) {
+        if (mine) {
+          showOptions(pl, roll, moves);
+          setTray(false, `<i></i><b>Your move</b>· ${roll} ${roll === 1 ? 'square' : 'squares'}`, color);
+          tip('move');
+          pendingMove = (kk) => { if (!NET?.send({ t: 'move', k: kk })) toast('Reconnecting…'); };
+          refreshGhosts();
+          if (moves.length === 1 && settings.auto) setTimeout(() => choose(moves[0]), reduced ? 100 : 650 * speed() + 150);
+        } else setTray(false, `<i></i><b>${esc(P.name)}</b>is moving · ${roll}`, color);
+        startTimer(pl, () => onTimeout('move', pl, roll, moves));
+        mv = await NET.next();
+        if (!live()) return;
+        pendingMove = null; stopTimer();
+        if (mine) { clearOptions(); $('coach').hidden = true; }
+        if (mv.t !== 'moved' || mv.pl !== pl) { resync(); return; }
+        k = mv.k;
+      } else if (human) {
         showOptions(pl, roll, moves);
         setTray(false, `<i></i><b>${esc(P.name === 'You' ? 'Your move' : P.name + "'s move")}</b>· ${roll} ${roll === 1 ? 'square' : 'squares'}`, color);
         tip('move');
@@ -803,9 +856,13 @@ async function loop(token) {
       }
       captured = await animateMove(pl, k, roll);
       if (!live()) return;
+      // The room's positions are the truth: if ours differ (should never happen), rebuild from the room.
+      if (mv && mv.pos.some((x, j) => x !== s.pos[j])) { resync(); return; }
+      if (mv) G.seq = mv.seq;
     }
     updatePlayers();
     if (hasWon(s, pl)) { s.winner = pl; break; }
+    if (online && ev.seq != null) G.seq = Math.max(G.seq, ev.seq);
     if (!(again || (captured && G.cfg.rules.captureBonus))) s.cur = (s.cur + 1) % s.n;
     else if (moves.length || again) banner(captured ? 'Capture! Throw again' : 'Throw again');
     saveGame();
@@ -820,7 +877,8 @@ function updateLock(pl) {
 }
 
 async function animateMove(pl, k, roll) {
-  const s = G.s, i = pl * PAWNS + k, from = s.pos[i];
+  const g = G; // the game may be left while this animates
+  const s = g.s, i = pl * PAWNS + k, from = s.pos[i];
   const steps = stepCells(pl, from, roll);
   const wraps = locked(pl) && from + roll > LAST_OUTER;
   // apply in the engine first, then animate toward the new layout
@@ -829,7 +887,7 @@ async function animateMove(pl, k, roll) {
   const victims = [];
   const preKills = s.kills[pl];
   const prePos = s.pos.slice();
-  const captured = movePawn(s, G.cfg.rules, k, roll);
+  const captured = movePawn(s, g.cfg.rules, k, roll);
   for (let j = 0; j < s.pos.length; j++) if (j !== i && prePos[j] !== s.pos[j]) victims.push(j);
   const after = targets();
   // others on the departure square re-cluster immediately
@@ -838,17 +896,17 @@ async function animateMove(pl, k, roll) {
   pieceEls.forEach((el) => { el._spot = null; });
   const dest = s.pos[i];
   if (captured) {
-    G.stats.caps[pl] += captured;
+    g.stats.caps[pl] += captured;
     sfx.capture(); haptic([20, 40, 30]);
     $('boardWrap').classList.remove('shake'); void $('boardWrap').offsetWidth; $('boardWrap').classList.add('shake');
     sparkle(steps[steps.length - 1], '#ff7a90', 16);
-    await Promise.all(victims.map((j) => { G.stats.lost[(j / PAWNS) | 0]++; return flyHome(j, after[j]); }));
+    await Promise.all(victims.map((j) => { g.stats.lost[(j / PAWNS) | 0]++; return flyHome(j, after[j]); }));
     say(pl, 'capture');
     victims.forEach((j) => say((j / PAWNS) | 0, 'captured'));
-    if (preKills === 0 && G.cfg.rules.killToEnter && G.cfg.players[pl].kind === 'human') toast('Inner ring open!');
+    if (preKills === 0 && g.cfg.rules.killToEnter && g.cfg.players[pl].kind === 'human') toast('Inner ring open!');
   } else if (dest < HOME && SAFE[PATHS[s.seat[pl]][dest]] && dest > 0) tip('safe');
   if (dest === HOME) { sfx.home(); haptic(25); sparkle(12, '#fff3cf', 18); say(pl, 'home'); }
-  if (wraps && G.cfg.players[pl].kind === 'human') { tip('locked'); if (settings.tipsSeen.locked) toast('Round again: capture first to enter'); }
+  if (wraps && g.cfg.players[pl].kind === 'human') { tip('locked'); if (settings.tipsSeen.locked) toast('Round again: capture first to enter'); }
   layoutPieces(true);
   return captured;
 }
@@ -859,7 +917,7 @@ function finish() {
   store.del('save');
   updatePlayers();
   setTray(false, '', '#000');
-  const youWon = G.cfg.mode === 'bot' ? w === 0 : true;
+  const youWon = G.cfg.mode === 'bot' ? w === 0 : G.cfg.mode === 'online' ? w === G.cfg.me : true;
   let levelHtml = '';
   if (G.cfg.mode === 'bot') {
     // Every game against the computer is rated (D-013).
@@ -881,11 +939,12 @@ function finish() {
   store.set('stats', stats.slice(-100));
 
   $('finAvatar').innerHTML = W.kind === 'bot' ? avatarSVG(W.character, W.color) : humanAvatarSVG(W.color, W.name === 'You' ? 'You' : W.name);
-  $('finH').textContent = G.cfg.mode === 'bot' ? (youWon ? 'You win!' : `${W.name} wins`) : `${W.name} wins!`;
+  $('finH').textContent = G.cfg.mode !== 'pass' ? (youWon ? 'You win!' : `${W.name} wins`) : `${W.name} wins!`;
   $('finSub').textContent = W.kind === 'bot' ? `“${pickOne(CHARACTERS[W.character].lines.win)}”` : 'All four pieces home.';
   $('finLevel').hidden = !levelHtml;
   $('finLevel').innerHTML = levelHtml;
-  const me = G.cfg.mode === 'bot' ? 0 : w;
+  const me = G.cfg.mode === 'bot' ? 0 : G.cfg.mode === 'online' ? G.cfg.me : w;
+  $('rematchBtn').textContent = G.cfg.mode === 'online' ? 'Back to the room' : 'Play again';
   $('finStats').innerHTML = [
     [s.throws, 'throws'], [G.stats.caps[me], 'captures'], [G.stats.lost[me], 'lost'], [G.stats.eights[me] + G.stats.fours[me], '4s and 8s'],
   ].map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('');
@@ -901,16 +960,19 @@ function finish() {
     }
   }, 700);
 }
-$('rematchBtn').onclick = () => { sfx.tap(); stopPetals(); const cfg = G.cfg.mode === 'bot' ? buildConfig() : G.cfg; startGame(cfg); };
-$('homeBtn').onclick = () => { sfx.tap(); stopPetals(); closeSheet(); G = null; show('home'); };
+$('rematchBtn').onclick = () => {
+  sfx.tap(); stopPetals();
+  if (G?.cfg.mode === 'online') { closeSheet(); G = null; if (ROOM?.host === MYPID) NET?.send({ t: 'again' }); showLobby(); return; }
+  const cfg = G.cfg.mode === 'bot' ? buildConfig() : G.cfg; startGame(cfg); };
+$('homeBtn').onclick = () => { sfx.tap(); stopPetals(); closeSheet(); if (G?.cfg.mode === 'online') leaveRoom(); G = null; show('home'); };
 
 /** One anonymous summary of the finished game (D-014). */
 function sendStats(w, youWon, ratingBefore) {
   const s = G.s, c = G.cfg, st = G.stats;
-  const per = c.players.map((p, i) => ({ kind: p.kind, pers: p.personality, skill: p.skill, rating: p.rating, throws: st.throws[i], rolls: st.rollsBy?.[i] ?? null, caps: st.caps[i], lost: st.lost[i], home: [...s.pos.slice(i * PAWNS, i * PAWNS + PAWNS)].filter((x) => x === HOME).length }));
+  const per = c.players.map((p, i) => ({ kind: c.mode === 'online' ? (i === c.me ? 'human' : 'remote') : p.kind, pers: p.personality, skill: p.skill, rating: p.rating, throws: st.throws[i], rolls: st.rollsBy?.[i] ?? null, caps: st.caps[i], lost: st.lost[i], home: [...s.pos.slice(i * PAWNS, i * PAWNS + PAWNS)].filter((x) => x === HOME).length }));
   Stats.recordGame({
     mode: c.mode, diff: c.diff ?? null, n: s.n, p: c.rules.p, kill: c.rules.killToEnter,
-    winner: w, won: c.mode === 'bot' ? youWon : null, firstPlayer: st.firstPlayer,
+    winner: w, won: c.mode === 'pass' ? null : youWon, firstPlayer: st.firstPlayer,
     ratingBefore, ratingAfter: c.mode === 'bot' ? profile.rating : null, gamesPlayed: profile.games, provisional: isProvisional(profile),
     throws: s.throws, secs: Math.round(playedMs() / 1000), timeouts: st.timeouts, rolls: st.rolls,
     resumed: !!st.resumed, players: per,
@@ -943,9 +1005,9 @@ function petals() {
 function stopPetals() { cancelAnimationFrame(petalRAF); const cv = $('petals'); cv.getContext('2d').clearRect(0, 0, cv.width, cv.height); }
 
 /* ------------------------------------------------------------------ pause, settings */
-$('pauseBtn').onclick = () => { sfx.tap(); paused = true; openSheet('pause'); };
+$('pauseBtn').onclick = () => { sfx.tap(); paused = true; $('restartBtn').hidden = G?.cfg.mode === 'online'; openSheet('pause'); };
 $('restartBtn').onclick = () => { sfx.tap(); const cfg = G.cfg.mode === 'bot' ? buildConfig() : G.cfg; startGame(cfg); };
-$('quitBtn').onclick = () => { sfx.tap(); saveGame(); closeSheet(); G = null; pendingThrow = pendingMove = null; show('home'); };
+$('quitBtn').onclick = () => { sfx.tap(); saveGame(); stopTimer(); closeSheet(); if (G?.cfg.mode === 'online') leaveRoom(); G = null; pendingThrow = pendingMove = null; show('home'); };
 function updateSoundBtn() {
   $('soundBtn').innerHTML = settings.sound
     ? '<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4zM16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
@@ -1012,9 +1074,172 @@ function renderHowto() {
   $('cards').onscroll = () => { const i = Math.round($('cards').scrollLeft / ($('cards').clientWidth + 12)); [...$('cDots').children].forEach((d, j) => d.classList.toggle('on', j === i)); };
 }
 
+/* ------------------------------------------------------------------ online rooms (D-021) */
+let NET = null, ROOM = null, MYPID = null;
+const online = Object.assign({ name: '', color: 0, p: 0.4, kill: true }, store.get('online', {}));
+const saveOnline = () => store.set('online', online);
+const ERRORS = {
+  full: 'That room is full (4 players).', started: 'That game has already started.', 'no-room': 'No room with that code. Check it and try again.',
+  'need-two': 'You need at least 2 players to start.', 'not-host': 'Only the room’s host can do that.', color: 'Someone already has that colour.',
+  'create-failed': 'Could not create a room. Check your connection.', busy: 'Could not create a room. Try again.',
+};
+const setUrlRoom = (code) => { try { const u = new URL(location.href); if (code) u.searchParams.set('room', code); else u.searchParams.delete('room'); history.replaceState(null, '', u); } catch { /* ignore */ } };
+const inviteLink = (code) => `${serverBase()}/?room=${code}`;
+
+function openOnline(code) {
+  if (NET && ROOM) { showLobby(); return; }
+  show('online');
+  $('onLobby').hidden = true; $('onStart').hidden = false;
+  if (code) $('onCode').value = code;
+  renderOnlineStart();
+}
+function renderOnlineStart() {
+  $('onName').value = online.name;
+  $('onSwatch').innerHTML = COLORS.map((c, i) => `<button class="swatch" role="radio" aria-checked="${online.color === i}" aria-label="${c.name}" data-c="${i}">${pieceSVG(i)}</button>`).join('');
+  for (const b of $('onSwatch').querySelectorAll('.swatch')) b.onclick = () => { sfx.tap(); online.color = +b.dataset.c; saveOnline(); renderOnlineStart(); };
+  for (const b of $('onShell').querySelectorAll('button')) { b.setAttribute('aria-pressed', String(+b.dataset.v === online.p)); b.onclick = () => { sfx.tap(); online.p = +b.dataset.v; saveOnline(); renderOnlineStart(); }; }
+  $('onKill').setAttribute('aria-checked', String(online.kill));
+}
+$('onName').oninput = (e) => { online.name = e.target.value.slice(0, 14); saveOnline(); };
+$('onCode').oninput = (e) => { e.target.value = cleanCode(e.target.value); $('onMsg').textContent = ''; };
+$('onCode').onkeydown = (e) => { if (e.key === 'Enter') $('onJoin').click(); };
+$('onKill').onclick = () => { sfx.tap(); online.kill = !online.kill; saveOnline(); renderOnlineStart(); };
+const needName = () => { if (online.name.trim()) return false; $('onMsg').textContent = 'Type your name first, so friends know who you are.'; $('onName').focus(); return true; };
+$('onCreate').onclick = async () => {
+  unlockAudio(); sfx.tap();
+  if (needName()) return;
+  $('onCreate').disabled = true; $('onMsg').textContent = '';
+  try { joinRoom(await createRoom({ p: online.p, kill: online.kill })); }
+  catch (e) { $('onMsg').textContent = ERRORS[e.message] || ERRORS['create-failed']; }
+  $('onCreate').disabled = false;
+};
+$('onJoin').onclick = async () => {
+  unlockAudio(); sfx.tap();
+  const code = cleanCode($('onCode').value);
+  if (!CODE_RE.test(code)) { $('onMsg').textContent = 'A room code is 5 letters or numbers.'; return; }
+  if (needName()) return;
+  $('onJoin').disabled = true;
+  const ok = await roomExists(code);
+  $('onJoin').disabled = false;
+  if (ok === false) { $('onMsg').textContent = ERRORS['no-room']; return; }
+  if (ok === null) { $('onMsg').textContent = 'Could not reach the game server. Check your connection.'; return; }
+  joinRoom(code);
+};
+$('onBack').onclick = () => { sfx.tap(); if (NET && !$('onLobby').hidden) leaveRoom(); show('home'); };
+$('lbLeave').onclick = () => { sfx.tap(); leaveRoom(); openOnline(); };
+$('lbStart').onclick = () => {
+  unlockAudio(); sfx.tap();
+  if (ROOM?.phase === 'done') NET?.send({ t: 'again' });
+  else NET?.send({ t: 'start' });
+};
+$('lbShare').onclick = async () => {
+  sfx.tap();
+  const code = ROOM?.code, url = inviteLink(code), text = `Play Ishto with me! Room ${code}`;
+  try {
+    if (navigator.share) { await navigator.share({ title: 'Ishto', text, url }); return; }
+    await navigator.clipboard.writeText(`${text}: ${url}`); toast('Invite link copied');
+  } catch { toast(`Room code: ${code}`); }
+};
+
+function joinRoom(code) {
+  NET?.close();
+  ROOM = null; MYPID = null;
+  setUrlRoom(code);
+  NET = new RoomLink(code, { name: online.name.trim(), color: online.color }, {
+    you: (pid) => { MYPID = pid; },
+    room: onRoom,
+    presence: (m) => { const p = ROOM?.players.find((x) => x.pid === m.pid); if (p) { p.on = m.on; markAway(); if (!$('onLobby').hidden) renderLobby(); } },
+    error: (code) => {
+      if (code === 'started' || code === 'full') { NET?.close(); NET = null; ROOM = null; setUrlRoom(null); openOnline(); }
+      const msg = ERRORS[code];
+      if (msg) { if (!$('onStart').hidden) $('onMsg').textContent = msg; else toast(msg, 2600); }
+    },
+    status: (st) => {
+      if (st === 'reconnecting' && G?.cfg.mode === 'online') toast('Connection lost. Reconnecting…', 2500);
+      if (st === 'replaced') { toast('This room is open on another screen', 3000); NET = null; ROOM = null; if (G?.cfg.mode === 'online') { G = null; } openOnline(); }
+      if (st === 'gone') { toast('That room has closed', 2600); NET = null; ROOM = null; setUrlRoom(null); if (G?.cfg.mode === 'online') G = null; openOnline(); }
+      if (!$('onLobby').hidden) renderLobby();
+    },
+  });
+  showLobby();
+}
+function leaveRoom() {
+  NET?.leave(); NET = null; ROOM = null; MYPID = null;
+  setUrlRoom(null);
+}
+function showLobby() {
+  show('online');
+  $('onStart').hidden = true; $('onLobby').hidden = false;
+  renderLobby();
+}
+function renderLobby() {
+  const R = ROOM;
+  $('lbCode').textContent = R?.code || NET?.code || '·····';
+  const players = R?.players || [];
+  $('lbCount').textContent = R ? `${players.length} of 4` : '';
+  $('lbPlayers').innerHTML = players.map((p) => `<div class="lp ${p.on ? '' : 'off'}">${pieceSVG(p.color)}<span><b>${esc(p.name)}${p.pid === MYPID ? ' (you)' : ''}</b><br><small>${p.pid === R.host ? 'Host' : 'Player'}${p.on ? '' : ' · away'}</small></span><span></span></div>`).join('')
+    + (R && players.length < 4 && R.phase === 'lobby' ? `<div class="lp wait">${players.length < 2 ? 'Waiting for a friend to join…' : 'Room for more players'}</div>` : '');
+  const mine = players.find((p) => p.pid === MYPID);
+  const used = new Set(players.filter((p) => p !== mine).map((p) => p.color));
+  $('lbSwatch').innerHTML = COLORS.map((c, i) => `<button class="swatch" role="radio" aria-checked="${mine?.color === i}" aria-label="${c.name}" data-c="${i}" ${used.has(i) ? 'disabled style="opacity:.25"' : ''}>${pieceSVG(i)}</button>`).join('');
+  for (const b of $('lbSwatch').querySelectorAll('.swatch')) b.onclick = () => { if (b.disabled) return; sfx.tap(); online.color = +b.dataset.c; saveOnline(); NET?.send({ t: 'color', c: +b.dataset.c }); };
+  const host = R && R.host === MYPID;
+  $('lbRules').textContent = R ? `Shells: ${R.rules.p === 0.5 ? 'fair 50/50' : 'realistic'} · ${R.rules.killToEnter ? 'capture before the inner ring' : 'inner ring always open'}` : '';
+  const conn = NET?.state;
+  $('lbHint').textContent = !R ? (conn === 'reconnecting' ? 'Reconnecting…' : 'Connecting…')
+    : R.phase === 'done' ? (host ? 'Game over. Start a new game when everyone is back.' : 'Game over. Waiting for the host to start again.')
+    : host ? (players.length < 2 ? 'Share the code. You can start once a friend joins.' : 'Everyone in? Start when ready.')
+    : 'Waiting for the host to start the game.';
+  $('lbStart').hidden = !host;
+  $('lbStart').textContent = R?.phase === 'done' ? 'New game' : 'Start game';
+  $('lbStart').disabled = !host || (R.phase === 'lobby' && players.length < 2);
+}
+function markAway() {
+  if (G?.cfg.mode !== 'online' || !ROOM) return;
+  G.cfg.players.forEach((p, i) => { const r = ROOM.players.find((x) => x.pid === p.pid); $('pl' + i)?.classList.toggle('away', !!r && (!r.on || r.left)); });
+}
+
+function onRoom(R) {
+  ROOM = R;
+  if (R.phase === 'play') {
+    const inSync = G?.cfg.mode === 'online' && G.cfg.code === R.code && G.cfg.gameNo === R.games && NET.lastSeq === R.seq;
+    if (!inSync) startOnline(R);
+    else markAway();
+    return;
+  }
+  if (R.phase === 'done' && G?.cfg.mode === 'online' && G.s.winner === -1) {
+    // We missed the end (reconnected after it): show the final positions.
+    startOnline(R); return;
+  }
+  if (G?.cfg.mode === 'online' && R.phase === 'lobby') { G = null; closeSheet(); stopPetals(); }
+  if (!G) showLobby();
+}
+
+/** Start (or rebuild after a reconnect) the room's game from its snapshot. */
+function startOnline(R) {
+  const me = R.players.findIndex((p) => p.pid === MYPID);
+  if (me < 0) return;
+  const players = R.players.map((p, i) => ({ kind: i === me ? 'human' : 'remote', name: i === me ? 'You' : p.name, color: p.color, pid: p.pid }));
+  const cfg = { mode: 'online', code: R.code, gameNo: R.games, me, n: R.game.n, seats: R.game.seat, rules: R.rules, players };
+  NET.clearEvents();
+  NET.lastSeq = R.seq;
+  const fresh = R.game.throws === 0 && R.step === 'throw';
+  const resume = R.step === 'move' ? { t: 'threw', pl: R.game.cur, shells: R.shells, roll: R.roll, moves: R.moves, seq: R.seq, resumed: true } : null;
+  startGame(cfg, fresh ? { state: R.game, seq: R.seq, fresh: true } : { state: R.game, seq: R.seq, resume });
+  if (fresh) banner(`${R.game.cur === me ? 'You throw' : R.players[R.game.cur].name + ' throws'} first`);
+  markAway();
+  if (R.phase === 'done' && R.game.winner >= 0) { G.token = Symbol('done'); stopTimer(); pendingThrow = pendingMove = null; G.s.winner = R.game.winner; finish(); }
+}
+function resync() {
+  if (!G) return;
+  G.token = Symbol('resync');
+  if (NET) { NET.lastSeq = -1; NET.send({ t: 'sync' }); }
+}
+
 /* ------------------------------------------------------------------ start */
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveGame(); });
 show('home');
+{ const rc = cleanCode(new URLSearchParams(location.search).get('room')); if (CODE_RE.test(rc)) { store.set('seenHowto', true); openOnline(rc); if (online.name.trim()) $('onJoin').click(); } }
 if (!store.get('seenHowto', false)) { store.set('seenHowto', true); setTimeout(() => openSheet('howto'), 600); }
 // Android back button (app only): close a sheet, pause a game, or step back to home.
 onBackButton(() => {
@@ -1022,9 +1247,10 @@ onBackButton(() => {
   if (openSheetId) { sfx.tap(); closeSheet(); return true; }
   const on = document.querySelector('.screen.on')?.id;
   if (on === 'play') { $('pauseBtn').click(); return true; }
+  if (on === 'online') { $('onBack').click(); return true; }
   if (on && on !== 'home') { sfx.tap(); show('home'); return true; }
   return false;
 });
 if (isNative) console.info(`[ishto] ready on ${platform}`);  // the Android CI smoke test looks for this line
-window.__ishto = { get G() { return G; }, startGame, buildConfig, setup, settings, choose, doThrowInput, petals };
+window.__ishto = { get G() { return G; }, get options() { return currentOptions; }, get room() { return ROOM; }, startGame, buildConfig, setup, settings, choose, doThrowInput, petals };
 try { screen.orientation?.lock?.('portrait').catch(() => {}); } catch {}

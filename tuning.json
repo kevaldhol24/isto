@@ -41,6 +41,15 @@
   "turnSeconds": 15,
   "onTimeout": "nudge"
  },
+ "online": {
+  "server": "https://ishto.keval-dhol08.workers.dev",
+  "turnSeconds": 20,
+  "graceSeconds": 6,
+  "awaySeconds": 5,
+  "leftSeconds": 1.2,
+  "maxPlayers": 4,
+  "idleHours": 24
+ },
  "stats": {
   "enabled": true,
   "endpoint": "https://ishto-ops.keval-dhol08.workers.dev",

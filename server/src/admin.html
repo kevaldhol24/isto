@@ -134,7 +134,7 @@ const VERDICT = { ok: 'About right', hard: 'Too hard', easy: 'Too easy', few: 'N
 const luckTxt = (z) => (z == null ? '<span class="muted">–</span>' : `<span class="luck" style="color:${z > 1 ? 'var(--amber)' : z < -1 ? 'var(--coral)' : 'var(--mist)'}" title="${z.toFixed(2)} standard deviations from average">${z > 1 ? 'lucky' : z < -1 ? 'unlucky' : 'normal'} ${z >= 0 ? '+' : '−'}${Math.abs(z).toFixed(1)}</span>`);
 const shellsTxt = (r) => (r ? `<span class="shells">${[1, 2, 3, 4, 8].map((t) => `<span><b>${t}</b>${r[t] || 0}</span>`).join('')}</span>` : '<span class="muted">–</span>');
 const streakTxt = (s) => (!s ? '–' : `<span class="${s > 0 ? 'won' : 'lost'}">${s > 0 ? 'W' : 'L'}${Math.abs(s)}</span>`);
-const opponentTxt = (g) => g.opponents.map((o) => o.kind === 'human' ? 'friend' : `${cap(o.pers || 'bot')} ${o.skill ?? ''}`).join(', ');
+const opponentTxt = (g) => g.opponents.map((o) => o.kind === 'human' ? 'friend' : o.kind === 'remote' ? 'online player' : `${cap(o.pers || 'bot')} ${o.skill ?? ''}`).join(', ');
 
 const S = { key: sessionStorage.getItem('ishto.admin') || '', view: 'overview', days: 30, plat: 'all', player: null, q: '', error: '', cache: {} };
 
@@ -217,7 +217,7 @@ function overviewView(st) {
   if (!o.games) return title('Overview', `No games ${rangeTxt()}. ${st.totalGames ? `${int(st.totalGames)} games stored in total: try a longer range.` : 'Games appear here as soon as players finish one.'}`);
   return title('Overview', `Everything players did, ${rangeTxt()}.`) + `<div class="grid">
     ${kpi('Players', int(o.installs), 'who finished a game')}
-    ${kpi('Games', int(o.games), `${int(bot)} vs computer · ${int(o.passGames)} pass and play`)}
+    ${kpi('Games', int(o.games), `${int(bot)} vs computer · ${int(o.onlineGames || 0)} online · ${int(o.passGames)} pass and play`)}
     ${kpi('Players win', pct(botN ? wins / botN : null), 'of games vs the computer')}
     ${kpi('Typical game', mins(o.medianSecs), `${int(o.medianThrows)} throws`)}
     <div class="card w8"><h2>Games per day</h2><p class="sub">Bars: games. Line: players' win rate against the computer.</p><div class="chart">${dayChart(st.perDay)}</div></div>
@@ -246,7 +246,7 @@ function gamesTable(games, withPlayer) {
   return `<div class="scroll"><table><thead><tr><th>When</th>${withPlayer ? '<th>Player</th>' : ''}<th>Game</th><th>Against</th><th>Result</th><th class="r">Rating</th><th class="r hide-s">Length</th><th class="hide-s">Their cowries (1 2 3 4 8)</th><th>Their luck</th><th class="hide-s r">Captures</th></tr></thead><tbody>
     ${games.map((g) => `<tr${withPlayer ? ` class="click" data-iid="${esc(g.iid)}"` : ''}>
       <td>${when(g.ts)}</td>${withPlayer ? `<td><span class="tag">${esc(g.tag)}</span></td>` : ''}
-      <td>${g.mode === 'bot' ? cap(g.diff) : 'Pass and play'} <span class="muted">· ${g.n}p</span></td>
+      <td>${g.mode === 'bot' ? cap(g.diff) : g.mode === 'online' ? 'Online' : 'Pass and play'} <span class="muted">· ${g.n}p</span></td>
       <td>${esc(opponentTxt(g))}</td>
       <td class="${g.result}">${g.result === 'pass' ? '–' : cap(g.result)}</td>
       <td class="r num">${g.ratingAfter != null ? `${g.ratingAfter} <span class="${g.ratingAfter >= g.ratingBefore ? 'won' : 'lost'}" style="font-weight:600">${g.ratingAfter >= g.ratingBefore ? '+' : '−'}${Math.abs(g.ratingAfter - g.ratingBefore)}</span>` : '–'}</td>
@@ -264,7 +264,7 @@ function playersView({ players }) {
     ${players.map((p) => `<tr class="click" data-iid="${esc(p.iid)}" data-tag="${esc(p.tag.toLowerCase())}">
       <td class="r num">${p.rank ?? '–'}</td><td><span class="tag">${esc(p.tag)}</span></td>
       <td class="r num">${p.rating ?? '–'}${p.provisional && p.rating != null ? ' <span class="pill muted" title="Fewer than the games needed to settle a rating">new</span>' : ''}</td>
-      <td class="r num">${p.games}${p.passGames ? ` <span class="muted" title="pass and play">+${p.passGames}</span>` : ''}</td>
+      <td class="r num">${p.botGames}${p.games - p.botGames ? ` <span class="muted" title="online and pass and play">+${p.games - p.botGames}</span>` : ''}</td>
       <td class="r num won">${p.wins}</td><td class="r num lost">${p.losses}</td><td class="r num">${pct(p.rate)}</td>
       <td>${streakTxt(p.streak)}</td><td>${cap(p.favDiff) || '–'}</td><td>${luckTxt(p.luck)}</td>
       <td class="hide-s">${cap(p.plat)}</td><td>${ago(p.last)}</td></tr>`).join('')}
@@ -278,7 +278,7 @@ function playerView(d) {
   return `<button class="ghost back" id="back">← Back</button>` + title(`Player <span class="tag" style="font-size:.8em">${esc(p.tag)}</span>`, `${cap(p.plat)} · app ${esc(p.app)} · first played ${when(p.first)} · last ${ago(p.last)} · all time`) + `<div class="grid">
     ${kpi('Rating', p.rating ?? '–', p.peak ? `best ${p.peak}${p.provisional ? ' · still settling' : ''}` : 'no rated games')}
     ${kpi('Won / lost', `<span class="won">${p.wins}</span> / <span class="lost">${p.losses}</span>`, `${pct(p.rate)} vs the computer`)}
-    ${kpi('Games', p.games, `${p.passGames} pass and play · ${p.minutes} min played`)}
+    ${kpi('Games', p.games, `${p.onlineGames || 0} online (won ${p.onlineWins || 0}) · ${p.passGames} pass and play · ${p.minutes} min`)}
     ${kpi('Cowrie luck', p.luck == null ? '–' : (p.luck >= 0 ? '+' : '−') + Math.abs(p.luck).toFixed(1), 'average over their games')}
     <div class="card w8"><h2>Rating over time</h2><p class="sub">After each game against the computer.</p><div class="chart">${ratingChart(rated)}</div></div>
     <div class="card w4"><h2>Their cowrie throws</h2><p class="sub">All their games together, seen vs the odds.</p>${sh ? shellBars(sh) : '<div class="empty">No throws recorded.</div>'}</div>

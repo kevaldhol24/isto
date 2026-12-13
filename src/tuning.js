@@ -37,6 +37,16 @@ export const TUNING = {
     winStreakPush: 30,     // rating pushed per win beyond 2 in a row
     rubberBand: 300,       // pull toward targetWin from the last 10 results
   },
+  // Online rooms (web/src/room.ts, game/online.js; D-021). The room server bundles these at deploy.
+  online: {
+    server: 'https://ishto.keval-dhol08.workers.dev', // the ishto Worker; same origin when the game is served there
+    turnSeconds: 20,       // the player's timer ring for each throw and move
+    graceSeconds: 6,       // extra time the server waits (animations, slow phones) before playing for them
+    awaySeconds: 5,        // a disconnected player's turn is played after this long (they may come back)
+    leftSeconds: 1.2,      // a player who left the game: their turns are played quickly
+    maxPlayers: 4,
+    idleHours: 24,         // an untouched room is deleted after this long
+  },
   // Bot pacing in the game UI, milliseconds.
   // Anonymous game stats sent to the ops Worker (D-014, D-015, D-019, game/stats.js, server/).
   stats: {
@@ -73,7 +83,7 @@ function merge(dst, src) {
 export function applyTuning(json) {
   if (!json || typeof json !== 'object') return [];
   const changed = [];
-  for (const key of ['rules', 'skill', 'adaptive', 'pacing', 'stats']) {
+  for (const key of ['rules', 'skill', 'adaptive', 'pacing', 'stats', 'online']) {
     if (json[key]) { merge(TUNING[key], json[key]); changed.push(key); }
   }
   if (json.weights) {
@@ -106,6 +116,7 @@ export function exportTuning() {
     skill: TUNING.skill,
     adaptive: TUNING.adaptive,
     pacing: TUNING.pacing,
+    online: TUNING.online,
     stats: TUNING.stats,
     weights: { tuned2: Array.from(WEIGHTS.tuned2), tuned4: Array.from(WEIGHTS.tuned4) },
     personalities: PERSONALITIES,

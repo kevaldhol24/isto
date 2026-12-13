@@ -13,6 +13,20 @@ One entry per task or session, **newest at the top**. Append; never rewrite hist
 **Next:** what's left or next up
 ```
 
+## 2026-12-13: Online multiplayer: friends' rooms on Cloudflare
+**Phase:** online · **PR:** online-rooms
+**What:**
+- `web/src/room.ts`: `Room` Durable Object (one per code), WebSockets with hibernation. Lobby (join up to 4, colours, host starts, leave), the game refereed with the real engine, room-thrown shells, timeouts / away / left players played by the heuristic bot, "again" back to the lobby, idle rooms deleted after `idleHours`.
+- `web/src/index.ts`: `POST /api/rooms` (new 5-character code, no 0/O/1/I/L), `GET /api/room/<code>` (exists, or WebSocket), origin check (the Worker, the Android app, localhost).
+- `game/online.js`: room link with auto-reconnect and an ordered event queue; device token. `game/main.js`: Play online screen (name, colour, create, join by code, room rules), lobby (big code, Share invite via the share sheet or clipboard, players, colours, Start), online turns in the game loop, board turned so your seat is at the bottom, away markers, resync from snapshots, `?room=CODE` invite links, final sheet "Back to the room". Online games aren't rated and aren't saved locally.
+- Fixes found on the way: leaving a game mid-animation or with the timer running threw errors (also for games against the computer).
+- Admin: online games counted and labelled. Privacy page: online rooms section.
+**Why:** Keval: "let's build multiplayer with cloudflare relay"; chose friends' rooms by code first (D-021).
+**How:** `wrangler dev` + three headless Chrome players (separate storage): full 3-player games to the end with identical final positions on every screen, one player reloading mid-game and rejoining, a player leaving mid-game (their turns played within about a second), back to the room and a new game. Screens checked at 360 and 390 wide.
+**Result / feedback:** `npm test` 20/20, `tsc --noEmit` clean.
+- Online, each player sees the board from their own seat (view rotation in drawing and tapping only; the engine's cells never change).
+**Next:** quick match with strangers; update the Play Data safety answers for the online name before the online build goes to the store.
+
 ## 2026-12-13: The game moves to Cloudflare
 **Phase:** launch · **PR:** cloudflare-site
 **What:**

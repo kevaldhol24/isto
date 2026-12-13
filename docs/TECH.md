@@ -28,6 +28,8 @@ Plain JavaScript (ES modules), **no dependencies, no build step** for the game (
 | `src/tuning.js` | Every retunable number + `applyTuning(json)` / `exportTuning()`. |
 | `tuning.json` | Live tuning the game fetches at start-up (see "Retuning after launch"). |
 | `manifest.webmanifest`, `game/icon.svg`, `.nojekyll` | Installable web app bits. |
+| `game/online.js` | Online rooms client: WebSocket link with reconnect and an ordered event queue (D-021). |
+| `web/` | The `ishto` Worker: serves the game (D-020) and hosts online rooms (`src/room.ts`, D-021). |
 | `game/native.js` | Android app glue (back button, platform). No-op in browsers. |
 | `game/fonts/` | Self-hosted Yatra One + Hind Vadodara (OFL), used by web and app. |
 | `game/icons/` | PWA / touch icons (rendered by `app/brand/make-icons.cjs`). |
