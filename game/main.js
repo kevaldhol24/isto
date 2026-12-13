@@ -243,6 +243,7 @@ function startGame(cfg, saved) {
   if (saved && !saved.fresh) G.stats.resumed = true;
   paused = false;
   show('play');
+  VIEW = cfg.mode === 'online' ? cfg.seats[cfg.me] : 0;
   buildBoard();
   renderPlayers();
   layoutPieces(false);
@@ -253,10 +254,16 @@ function startGame(cfg, saved) {
 }
 
 /* ------------------------------------------------------------------ board & pieces */
+// Online, each player sees the board from their own seat (D-021). The engine's cells never change:
+// only drawing and tapping go through the view rotation. Seat 0 is the bottom of the screen.
+let VIEW = 0;
+const rotCell = (cell, k) => { let r = (cell / 5) | 0, c = cell % 5; for (let i = 0; i < k; i++) [r, c] = [c, 4 - r]; return r * 5 + c; };
+const cellXY = (cell) => cellCenter(VIEW ? rotCell(cell, (4 - VIEW) % 4) : cell);
+const vseat = (seat) => (seat - VIEW + 4) % 4;
 let pieceEls = [];
 function buildBoard() {
   const seatColors = {};
-  G.cfg.players.forEach((p, i) => { seatColors[G.s.seat[i]] = COLORS[p.color].base; });
+  G.cfg.players.forEach((p, i) => { seatColors[vseat(G.s.seat[i])] = COLORS[p.color].base; });
   $('board').innerHTML = boardSVG(seatColors);
   $('pieces').innerHTML = '';
   pieceEls = [];
@@ -290,8 +297,8 @@ function cluster(n) {
 }
 // Finished pieces sit around the home medallion on their own side.
 function homeSpot(seat, i) {
-  const c = cellCenter(12);
-  const side = [[0, 1], [-1, 0], [0, -1], [1, 0]][seat];
+  const c = cellXY(12);
+  const side = [[0, 1], [-1, 0], [0, -1], [1, 0]][vseat(seat)];
   const along = (i - 1.5) * 15;
   return { x: c.x + side[0] * 30 + (side[1] ? along : 0), y: c.y + side[1] * 30 + (side[0] ? along : 0) + 6, scale: 0.5 };
 }
@@ -309,7 +316,7 @@ function targets() {
     }
   }
   for (const [cell, list] of byCell) {
-    const c = cellCenter(cell), { offs, scale } = cluster(list.length);
+    const c = cellXY(cell), { offs, scale } = cluster(list.length);
     list.forEach((i, j) => { out[i] = { x: c.x + offs[j][0], y: c.y + offs[j][1], scale }; });
   }
   return out;
@@ -336,7 +343,7 @@ async function hopAlong(i, cells, finalSpot) {
   let from = currentSpot(el);
   for (let j = 0; j < cells.length; j++) {
     const last = j === cells.length - 1;
-    const c = cellCenter(cells[j]);
+    const c = cellXY(cells[j]);
     const to = last && finalSpot ? finalSpot : { x: c.x, y: c.y + 4, scale: 0.92 };
     const mid = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2, scale: (from.scale + to.scale) / 2 };
     const d = reduced ? 1 : Math.max(110, 190 * speed());
@@ -375,7 +382,7 @@ async function flyHome(i, to) {
 
 function sparkle(cell, color = '#fff3cf', n = 14) {
   if (reduced) return;
-  const c = cellCenter(cell), u = unit(), layer = $('pieces');
+  const c = cellXY(cell), u = unit(), layer = $('pieces');
   for (let k = 0; k < n; k++) {
     const s = document.createElement('i');
     s.className = 'spark';
@@ -400,7 +407,7 @@ function renderPlayers() {
   const s = G.s, rows = { a: { left: '', right: '' }, b: { left: '', right: '' } };
   G.cfg.players.forEach((p, i) => {
     const c = COLORS[p.color].base, seat = s.seat[i];
-    const [row, side] = SLOT[seat];
+    const [row, side] = SLOT[vseat(seat)];
     const av = p.kind === 'bot' ? avatarSVG(p.character, p.color) : humanAvatarSVG(p.color, p.name);
     rows[row][side] = `<div class="pl ${p.kind} ${side}" id="pl${i}" style="--c:${c}">
       <div class="av">${av}</div>
@@ -640,12 +647,12 @@ function hot(o, on) {
   g.innerHTML = '';
   for (const el of pieceEls) el.classList.toggle('lift', on && el._opt === o);
   if (!on) return;
-  const c = cellCenter(o.cell), ring = document.createElement('i');
+  const c = cellXY(o.cell), ring = document.createElement('i');
   ring.className = 'ghost-t hot' + (o.cap ? ' cap' : '') + (o.home ? ' homeT' : '');
   ring.style.left = c.x * u + 'px'; ring.style.top = c.y * u + 'px';
   g.append(ring);
   o.steps.slice(0, -1).forEach((cell, j) => {
-    const p = cellCenter(cell), t = document.createElement('i');
+    const p = cellXY(cell), t = document.createElement('i');
     t.className = 'trail';
     t.style.left = p.x * u + 'px'; t.style.top = (p.y + 4) * u + 'px';
     g.append(t);
@@ -665,7 +672,8 @@ function cellAt(e) {
   const r = $('boardWrap').getBoundingClientRect(), u = r.width / B.size;
   const x = (e.clientX - r.left) / u - B.pad, y = (e.clientY - r.top) / u - B.pad;
   if (x < 0 || y < 0 || x >= 5 * B.cell || y >= 5 * B.cell) return -1;
-  return ((y / B.cell) | 0) * 5 + ((x / B.cell) | 0);
+  const cell = ((y / B.cell) | 0) * 5 + ((x / B.cell) | 0);
+  return VIEW ? rotCell(cell, VIEW) : cell;
 }
 // Tap a movable piece, or anywhere on the square it stands on. Never its destination.
 function optionFor(e) {

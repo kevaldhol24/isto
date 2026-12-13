@@ -12,7 +12,7 @@ Work top to bottom. Tick boxes as you go and keep **Current status** up to date.
 - **Admin is read-only stats (D-019):** players, ranks, wins/losses, every game with its cowrie throws, difficulty verdicts. Nothing is tuned live any more.
 - **Hosting moved to Cloudflare (D-020):** https://ishto.keval-dhol08.workers.dev; Pages redirects there.
 - **Online play (D-021):** friends' rooms by code on the `ishto` Worker; the room referees with the real engine.
-- **Next:** board from your own seat online; quick match; Play Store secrets later.
+- **Next:** quick match; Play Store secrets later.
 
 ## B1: Bot foundation
 - [x] Rules engine with tests, deterministic, ~25k games/s
