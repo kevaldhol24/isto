@@ -2,14 +2,15 @@
 
 Work top to bottom. Tick boxes as you go and keep **Current status** up to date.
 
-## Current status (12 Dec 2026)
+## Current status (13 Dec 2026)
 - Browser prototype played by Keval: "good game, I liked it" (`prototype/index.html`, own rules copy and the old bot).
 - **B1 (bot foundation) done:** rules engine, simulation harness, tuned heuristic, expectimax expert, skill knob, personalities, calibration, adaptive matching. Numbers in `docs/BOT.md`.
 - **G1 (game look) in review:** full polished web game on GitHub Pages using the real engine and bots: home, setup, play, results, how-to, settings, characters, animations, sound. Retunable through `tuning.json`.
 - **G1 feedback round 1 done:** tap-the-piece moves, Ludo-style seats round the board with a turn timer ring, rules removed from play. Round 2: portrait only (D-012), route arrows off the grid lines, softer crosses. Chess.com-style rating replaces levels (D-013).
 - **Published:** PR 1 + 2 merged to `main` (GitHub Pages). Stats on a Cloudflare Worker (like Getaway) + privacy/terms in PR #4. Admin portal rebuilt inside the Worker at `/admin` the TootRapids way (D-018); the GitHub Pages `/ops/` page is gone.
 - **P1 (Google Play) prepared:** Android app (Capacitor, `app/`), signed-bundle CI, store listing and graphics in `store/`. Waiting on Keval's account steps in `docs/PLAYSTORE.md` (tick its Status list as steps are done).
-- **Next:** Keval picks timeout behaviour and pawn style; more phone playtesting; Play Console steps.
+- **Admin is read-only stats (D-019):** players, ranks, wins/losses, every game with its cowrie throws, difficulty verdicts. Nothing is tuned live any more.
+- **Next (Keval, 13 Dec):** move the game from GitHub Pages to Cloudflare; online multiplayer with a relay on Cloudflare. Play Store secrets later.
 
 ## B1: Bot foundation
 - [x] Rules engine with tests, deterministic, ~25k games/s

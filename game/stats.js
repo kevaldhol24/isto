@@ -1,14 +1,14 @@
-// Anonymous game stats and live tuning (D-014, D-015).
+// Anonymous game stats (D-014, D-015, D-019).
 // One small record per finished game goes to the ishto-ops Cloudflare Worker
 // (server/), so the bot and the rating system can be retuned from real play.
 // No names, no email, no device ids, no location. The player can switch sending
 // off, or delete what was sent, in Settings. Records wait in a local queue and are
-// sent in batches, so offline games are sent later. The same Worker serves the
-// live tuning published from the admin page on the Worker (/admin) (liveTuning()).
+// sent in batches, so offline games are sent later. The Worker only receives: nothing
+// in the game is changed from it (D-019).
 import { TUNING } from '../src/tuning.js';
 
 const QKEY = 'ishto.statsQueue', IKEY = 'ishto.installId', KKEY = 'ishto.installKey', MAX_QUEUE = 300;
-export const RECORD_VERSION = 1;
+export const RECORD_VERSION = 2; // 2: each player has its own shell counts (players[i].rolls)
 
 const rid = () => (crypto.randomUUID ? crypto.randomUUID() : 'x'.repeat(32).replace(/x/g, () => ((Math.random() * 16) | 0).toString(16)));
 const readQ = () => { try { return JSON.parse(localStorage.getItem(QKEY) || '[]'); } catch { return []; } };
@@ -90,19 +90,6 @@ export async function forgetMe() {
     const res = await fetch(base() + '/forget', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: installId(), key: installKey() }) });
     return res.ok;
   } catch { return false; }
-}
-
-/** The live tuning published from the admin page on the Worker (/admin) (or null). Times out fast so a slow network never delays the game. */
-export async function liveTuning(ms = 2500) {
-  if (!base() || !TUNING.stats?.liveTuning) return null;
-  try {
-    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), ms);
-    const res = await fetch(base() + '/config', { signal: ctl.signal, cache: 'no-store' });
-    clearTimeout(t);
-    if (!res.ok) return null;
-    const j = await res.json();
-    return j?.config?.values || null;
-  } catch { return null; }
 }
 
 addEventListener('online', () => flush());

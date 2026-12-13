@@ -177,3 +177,131 @@ export function suggestions(A) {
   return out;
 }
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
+
+// ---------------------------------------------------------------- read-only admin views (D-019)
+
+/** Mean and variance of the steps one throw gives, for shell odds p. */
+export function throwMoments(p) {
+  const o = throwOdds(p);
+  const m = THROWS.reduce((a, t) => a + t * o[t], 0);
+  const v = THROWS.reduce((a, t) => a + (t - m) ** 2 * o[t], 0);
+  return { mean: m, var: v };
+}
+
+/**
+ * How lucky a set of throws was: z-score of the total steps against what the odds give for that many throws.
+ * 0 = exactly average, +1 = luckier than about 84% of the same number of throws, -1 = unluckier. null if no throws.
+ */
+export function luck(rolls, p) {
+  if (!rolls) return null;
+  let n = 0, sum = 0;
+  for (const t of THROWS) { const c = Number(rolls[t]) || 0; n += c; sum += c * t; }
+  if (!n) return null;
+  const { mean: m, var: v } = throwMoments(p ?? 0.4);
+  return (sum - n * m) / Math.sqrt(n * v);
+}
+
+const humanSeat = (r) => r.players.findIndex((p) => p.kind === 'human');
+const result = (r) => (r.mode !== 'bot' ? 'pass' : r.won ? 'won' : 'lost');
+
+/** One finished game, as the admin page lists it. */
+export function gameRow(r) {
+  const me = humanSeat(r);
+  const you = r.players[me] || {};
+  const opp = r.players.filter((_, i) => i !== me);
+  return {
+    id: r.id, ts: r.ts, plat: r.plat, app: r.app, mode: r.mode, diff: r.diff, n: r.n, p: r.p, result: result(r),
+    ratingBefore: r.ratingBefore ?? null, ratingAfter: r.ratingAfter ?? null, provisional: !!r.provisional,
+    opponents: opp.map((o) => ({ kind: o.kind, pers: o.pers ?? null, skill: o.skill ?? null, rating: o.rating ?? null, won: r.players.indexOf(o) === r.winner, luck: luck(o.rolls, r.p) })),
+    throws: r.throws, secs: r.secs, caps: you.caps ?? 0, lost: you.lost ?? 0, home: you.home ?? 0,
+    rolls: you.rolls || null, gameRolls: r.rolls || null,
+    luck: luck(you.rolls, r.p), gameLuck: luck(r.rolls, r.p),
+  };
+}
+
+/**
+ * One row per player (install): games, wins, losses, rating and rank. Ranked by rating among players with
+ * a rated game; provisional players are ranked too but marked. Sorted by rank, then by games.
+ */
+export function playerTable(records) {
+  const by = new Map();
+  for (const r of records) { if (!by.has(r.iid)) by.set(r.iid, []); by.get(r.iid).push(r); }
+  const rows = [];
+  for (const [iid, list] of by) {
+    list.sort((a, b) => String(a.ts).localeCompare(String(b.ts)));
+    const bot = list.filter((r) => r.mode === 'bot');
+    const wins = bot.filter((r) => r.won).length;
+    const rated = bot.filter((r) => r.ratingAfter != null);
+    const lastRated = rated[rated.length - 1];
+    let streak = 0;
+    for (let i = bot.length - 1; i >= 0; i--) { const w = bot[i].won ? 1 : -1; if (streak && Math.sign(streak) !== w) break; streak += w; }
+    const lucks = bot.map((r) => luck(r.players[humanSeat(r)]?.rolls, r.p)).filter((x) => x != null);
+    const last = list[list.length - 1];
+    rows.push({
+      iid, tag: String(iid).slice(0, 8), plat: last.plat, app: last.app, first: list[0].ts, last: last.ts,
+      games: list.length, botGames: bot.length, passGames: list.length - bot.length, wins, losses: bot.length - wins,
+      rate: bot.length ? wins / bot.length : null,
+      rating: lastRated?.ratingAfter ?? null, peak: rated.length ? Math.max(...rated.map((r) => r.ratingAfter)) : null,
+      provisional: lastRated ? !!lastRated.provisional : true,
+      favDiff: count(bot, (r) => r.diff)[0]?.label ?? null,
+      streak, luck: lucks.length ? mean(lucks) : null, minutes: Math.round(list.reduce((a, r) => a + (r.secs || 0), 0) / 60),
+    });
+  }
+  rows.sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1) || b.games - a.games);
+  let k = 0;
+  for (const r of rows) r.rank = r.rating != null ? ++k : null;
+  return rows;
+}
+
+/**
+ * Is each difficulty too hard, too easy or about right? Compares the player's win rate with the target for that
+ * difficulty (TUNING.stats.targets). Needs `minGames` games before it says anything.
+ */
+export function difficultyVerdicts(records, { targets, tolerance = 0.07, minGames = 30 }) {
+  const bot = records.filter((r) => r.mode === 'bot');
+  return Object.keys(targets).map((d) => {
+    const g = bot.filter((r) => r.diff === d);
+    const wins = g.filter((r) => r.won).length, n = g.length, rate = n ? wins / n : null, target = targets[d];
+    const players = new Set(g.map((r) => r.iid)).size;
+    const verdict = n < minGames ? 'few' : rate < target - tolerance ? 'hard' : rate > target + tolerance ? 'easy' : 'ok';
+    const pers = ['balanced', 'camper', 'runner', 'hunter'].map((p) => {
+      const h = g.filter((r) => r.players.some((x) => x.kind === 'bot' && x.pers === p));
+      const k = h.filter((r) => r.won).length;
+      return { pers: p, n: h.length, rate: h.length ? k / h.length : null };
+    }).filter((x) => x.n);
+    return { diff: d, n, wins, rate, ci: wilson(wins, n), target, verdict, players, pers, secs: median(g.map((r) => r.secs).filter((x) => x > 0)) };
+  });
+}
+
+/**
+ * Shell throws: seen vs the odds (all games), and does luck decide games? For records with each player's own
+ * counts (record v2), how often the winner threw luckier than every other player, and the human's luck when they
+ * won vs when they lost.
+ */
+export function shellReport(records) {
+  const out = { byP: [], luckDecided: null, luckGames: 0, winLuck: null, lossLuck: null, luckBands: [] };
+  for (const p of [...new Set(records.map((r) => r.p))].filter((x) => x != null).sort()) {
+    const g = records.filter((r) => r.p === p && r.rolls);
+    const counts = THROWS.map((t) => g.reduce((a, r) => a + (Number(r.rolls[t]) || 0), 0));
+    const total = counts.reduce((a, b) => a + b, 0);
+    if (!total) continue;
+    const odds = throwOdds(p);
+    const chi = THROWS.reduce((a, t, i) => a + (counts[i] - odds[t] * total) ** 2 / (odds[t] * total), 0);
+    out.byP.push({ p, games: g.length, total, rows: THROWS.map((t, i) => ({ t, n: counts[i], seen: counts[i] / total, expected: odds[t] })), chi, pValue: chiP(chi, THROWS.length - 1), fair: chiP(chi, THROWS.length - 1) >= 0.001 });
+  }
+  const v2 = records.filter((r) => r.players.every((p) => p.rolls) && r.winner != null);
+  let decided = 0;
+  for (const r of v2) {
+    const L = r.players.map((p) => luck(p.rolls, r.p) ?? 0);
+    if (L.every((x, i) => i === r.winner || x < L[r.winner])) decided++;
+  }
+  out.luckGames = v2.length;
+  out.luckDecided = v2.length ? decided / v2.length : null;
+  const hb = v2.filter((r) => r.mode === 'bot');
+  const hl = (won) => mean(hb.filter((r) => !!r.won === won).map((r) => luck(r.players[humanSeat(r)].rolls, r.p)).filter((x) => x != null));
+  if (hb.length) { out.winLuck = hl(true); out.lossLuck = hl(false); }
+  const lucks = records.map((r) => luck(r.rolls, r.p)).filter((x) => x != null);
+  out.luckBands = [[-Infinity, -2, 'very unlucky'], [-2, -1, 'unlucky'], [-1, 1, 'normal'], [1, 2, 'lucky'], [2, Infinity, 'very lucky']]
+    .map(([a, b, label]) => ({ label, n: lucks.filter((x) => x >= a && x < b).length }));
+  return out;
+}
