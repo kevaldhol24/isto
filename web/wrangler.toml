@@ -16,6 +16,15 @@ run_worker_first = ["/health", "/api/*"]
 name = "ROOMS"
 class_name = "Room"
 
+# Quick match (D-022): one Durable Object with everyone looking for a game.
+[[durable_objects.bindings]]
+name = "MATCH"
+class_name = "Matchmaker"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Room"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["Matchmaker"]

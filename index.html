@@ -97,7 +97,14 @@
     <input class="txt" id="onName" maxlength="14" autocomplete="nickname" placeholder="Your name">
     <h3>Your colour</h3>
     <div class="swatches" id="onSwatch" role="radiogroup" aria-label="Your colour"></div>
-    <button class="btn primary big" id="onCreate">Create a room</button>
+    <div class="quick-card">
+      <h3>Quick match</h3>
+      <p class="hint">Play people from anywhere. Realistic shells, standard rules.</p>
+      <div class="seg wide" id="qmN" role="radiogroup" aria-label="Players at the table"><button data-v="2">2 players</button><button data-v="3">3 players</button><button data-v="4">4 players</button></div>
+      <button class="btn primary big" id="qmFind">Find a match</button>
+    </div>
+    <h3 class="friends-h">Play with friends</h3>
+    <button class="btn big" id="onCreate">Create a room</button>
     <p class="hint">Then share the code with up to three friends.</p>
     <h3><label for="onCode">Join a friend's room</label></h3>
     <div class="join-row">
@@ -111,15 +118,22 @@
       <div class="opt"><span>Capture before entering the inner ring</span><button class="switch" id="onKill" role="switch"><i></i></button></div>
     </details>
   </div>
+  <div class="setup-in queue" id="onQueue" hidden>
+    <div class="queue-shells" aria-hidden="true" id="qmShells"></div>
+    <h3 class="queue-h" id="qmTitle">Looking for players…</h3>
+    <p class="hint" id="qmHint" aria-live="polite"></p>
+    <button class="btn big" id="qmBot" hidden>Play the computer instead</button>
+    <button class="btn big ghost" id="qmCancel">Cancel</button>
+  </div>
   <div class="setup-in" id="onLobby" hidden>
-    <div class="room-card">
+    <div class="room-card" id="lbRoomCard">
       <span>Room code</span>
       <b id="lbCode" class="num"></b>
       <button class="btn" id="lbShare">Share invite</button>
     </div>
     <h3>Players <span id="lbCount"></span></h3>
     <div class="lobby-list" id="lbPlayers"></div>
-    <h3>Your colour</h3>
+    <h3 id="lbColourH">Your colour</h3>
     <div class="swatches" id="lbSwatch" role="radiogroup" aria-label="Your colour"></div>
     <p class="hint" id="lbRules"></p>
     <p class="hint" id="lbHint" aria-live="polite"></p>

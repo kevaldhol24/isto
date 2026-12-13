@@ -8,7 +8,7 @@ import { B, COLORS, CHARACTERS, cellCenter, defsSVG, boardSVG, pieceSVG, shellSV
 import { sfx, unlockAudio, setSound, buzz } from './audio.js';
 import * as Stats from './stats.js';
 import { onBackButton, isNative, platform } from './native.js';
-import { RoomLink, createRoom, roomExists, cleanCode, CODE_RE, serverBase } from './online.js';
+import { RoomLink, MatchLink, createRoom, roomExists, cleanCode, CODE_RE, serverBase } from './online.js';
 
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -944,7 +944,7 @@ function finish() {
   $('finLevel').hidden = !levelHtml;
   $('finLevel').innerHTML = levelHtml;
   const me = G.cfg.mode === 'bot' ? 0 : G.cfg.mode === 'online' ? G.cfg.me : w;
-  $('rematchBtn').textContent = G.cfg.mode === 'online' ? 'Back to the room' : 'Play again';
+  $('rematchBtn').textContent = G.cfg.mode === 'online' ? (G.cfg.quick ? 'Find another match' : 'Back to the room') : 'Play again';
   $('finStats').innerHTML = [
     [s.throws, 'throws'], [G.stats.caps[me], 'captures'], [G.stats.lost[me], 'lost'], [G.stats.eights[me] + G.stats.fours[me], '4s and 8s'],
   ].map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('');
@@ -962,6 +962,7 @@ function finish() {
 }
 $('rematchBtn').onclick = () => {
   sfx.tap(); stopPetals();
+  if (G?.cfg.mode === 'online' && G.cfg.quick) { closeSheet(); G = null; leaveRoom(); findMatch(); return; }
   if (G?.cfg.mode === 'online') { closeSheet(); G = null; if (ROOM?.host === MYPID) NET?.send({ t: 'again' }); showLobby(); return; }
   const cfg = G.cfg.mode === 'bot' ? buildConfig() : G.cfg; startGame(cfg); };
 $('homeBtn').onclick = () => { sfx.tap(); stopPetals(); closeSheet(); if (G?.cfg.mode === 'online') leaveRoom(); G = null; show('home'); };
@@ -1076,20 +1077,24 @@ function renderHowto() {
 
 /* ------------------------------------------------------------------ online rooms (D-021) */
 let NET = null, ROOM = null, MYPID = null;
-const online = Object.assign({ name: '', color: 0, p: 0.4, kill: true }, store.get('online', {}));
+const online = Object.assign({ name: '', color: 0, p: 0.4, kill: true, qn: 2 }, store.get('online', {}));
+let MATCH = null, matchT = 0;
 const saveOnline = () => store.set('online', online);
 const ERRORS = {
   full: 'That room is full (4 players).', started: 'That game has already started.', 'no-room': 'No room with that code. Check it and try again.',
   'need-two': 'You need at least 2 players to start.', 'not-host': 'Only the room’s host can do that.', color: 'Someone already has that colour.',
   'create-failed': 'Could not create a room. Check your connection.', busy: 'Could not create a room. Try again.',
+  quick: 'Quick match rooms start by themselves.',
 };
 const setUrlRoom = (code) => { try { const u = new URL(location.href); if (code) u.searchParams.set('room', code); else u.searchParams.delete('room'); history.replaceState(null, '', u); } catch { /* ignore */ } };
 const inviteLink = (code) => `${serverBase()}/?room=${code}`;
 
+const panel = (id) => { for (const k of ['onStart', 'onQueue', 'onLobby']) $(k).hidden = k !== id; };
 function openOnline(code) {
   if (NET && ROOM) { showLobby(); return; }
+  if (MATCH) { show('online'); panel('onQueue'); return; }
   show('online');
-  $('onLobby').hidden = true; $('onStart').hidden = false;
+  panel('onStart');
   if (code) $('onCode').value = code;
   renderOnlineStart();
 }
@@ -1099,7 +1104,30 @@ function renderOnlineStart() {
   for (const b of $('onSwatch').querySelectorAll('.swatch')) b.onclick = () => { sfx.tap(); online.color = +b.dataset.c; saveOnline(); renderOnlineStart(); };
   for (const b of $('onShell').querySelectorAll('button')) { b.setAttribute('aria-pressed', String(+b.dataset.v === online.p)); b.onclick = () => { sfx.tap(); online.p = +b.dataset.v; saveOnline(); renderOnlineStart(); }; }
   $('onKill').setAttribute('aria-checked', String(online.kill));
+  for (const b of $('qmN').querySelectorAll('button')) { b.setAttribute('aria-pressed', String(+b.dataset.v === online.qn)); b.onclick = () => { sfx.tap(); online.qn = +b.dataset.v; saveOnline(); renderOnlineStart(); }; }
 }
+
+/* quick match (D-022) */
+$('qmFind').onclick = () => { unlockAudio(); sfx.tap(); if (needName()) return; findMatch(); };
+$('qmCancel').onclick = () => { sfx.tap(); stopMatch(); openOnline(); };
+$('qmBot').onclick = () => { sfx.tap(); stopMatch(); setup.mode = 'bot'; openSetup(); };
+function findMatch() {
+  stopMatch();
+  const n = online.qn;
+  show('online'); panel('onQueue');
+  $('qmShells').innerHTML = [true, false, true, false].map((up) => `<span>${shellSVG(up)}</span>`).join('');
+  $('qmTitle').textContent = 'Looking for players…';
+  $('qmHint').textContent = `A table for ${n}. Connecting…`;
+  $('qmBot').hidden = true;
+  const t0 = Date.now();
+  matchT = setInterval(() => { if (Date.now() - t0 > TUNING.online.matchBotSeconds * 1000) $('qmBot').hidden = false; }, 1000);
+  MATCH = new MatchLink(n, {
+    queue: (w) => { $('qmHint').textContent = `A table for ${n}: ${w} of ${n} here. ${w < n ? 'Waiting for ' + (n - w === 1 ? 'one more player' : `${n - w} more players`) + '…' : 'Starting…'}`; },
+    status: (st) => { if (st === 'reconnecting') $('qmHint').textContent = 'Connection lost. Reconnecting…'; },
+    matched: (code) => { clearInterval(matchT); MATCH = null; sfx.again(); haptic(30); $('qmTitle').textContent = 'Match found!'; joinRoom(code, true); },
+  });
+}
+function stopMatch() { clearInterval(matchT); MATCH?.cancel(); MATCH = null; }
 $('onName').oninput = (e) => { online.name = e.target.value.slice(0, 14); saveOnline(); };
 $('onCode').oninput = (e) => { e.target.value = cleanCode(e.target.value); $('onMsg').textContent = ''; };
 $('onCode').onkeydown = (e) => { if (e.key === 'Enter') $('onJoin').click(); };
@@ -1125,7 +1153,7 @@ $('onJoin').onclick = async () => {
   if (ok === null) { $('onMsg').textContent = 'Could not reach the game server. Check your connection.'; return; }
   joinRoom(code);
 };
-$('onBack').onclick = () => { sfx.tap(); if (NET && !$('onLobby').hidden) leaveRoom(); show('home'); };
+$('onBack').onclick = () => { sfx.tap(); stopMatch(); if (NET && $('onStart').hidden) leaveRoom(); show('home'); };
 $('lbLeave').onclick = () => { sfx.tap(); leaveRoom(); openOnline(); };
 $('lbStart').onclick = () => {
   unlockAudio(); sfx.tap();
@@ -1141,7 +1169,7 @@ $('lbShare').onclick = async () => {
   } catch { toast(`Room code: ${code}`); }
 };
 
-function joinRoom(code) {
+function joinRoom(code, quick = false) {
   NET?.close();
   ROOM = null; MYPID = null;
   setUrlRoom(code);
@@ -1150,6 +1178,7 @@ function joinRoom(code) {
     room: onRoom,
     presence: (m) => { const p = ROOM?.players.find((x) => x.pid === m.pid); if (p) { p.on = m.on; markAway(); if (!$('onLobby').hidden) renderLobby(); } },
     error: (code) => {
+      if (code === 'match-lost') { NET?.close(); NET = null; ROOM = null; setUrlRoom(null); toast('A player didn’t arrive. Searching again…', 2600); findMatch(); return; }
       if (code === 'started' || code === 'full') { NET?.close(); NET = null; ROOM = null; setUrlRoom(null); openOnline(); }
       const msg = ERRORS[code];
       if (msg) { if (!$('onStart').hidden) $('onMsg').textContent = msg; else toast(msg, 2600); }
@@ -1161,6 +1190,7 @@ function joinRoom(code) {
       if (!$('onLobby').hidden) renderLobby();
     },
   });
+  if (quick) { setUrlRoom(null); return; } // straight into the game when everyone has arrived
   showLobby();
 }
 function leaveRoom() {
@@ -1169,7 +1199,8 @@ function leaveRoom() {
 }
 function showLobby() {
   show('online');
-  $('onStart').hidden = true; $('onLobby').hidden = false;
+  if (ROOM?.quick && ROOM.phase === 'lobby') { panel('onQueue'); $('qmTitle').textContent = 'Match found!'; $('qmHint').textContent = 'Waiting for everyone to arrive…'; return; }
+  panel('onLobby');
   renderLobby();
 }
 function renderLobby() {
@@ -1183,10 +1214,12 @@ function renderLobby() {
   const used = new Set(players.filter((p) => p !== mine).map((p) => p.color));
   $('lbSwatch').innerHTML = COLORS.map((c, i) => `<button class="swatch" role="radio" aria-checked="${mine?.color === i}" aria-label="${c.name}" data-c="${i}" ${used.has(i) ? 'disabled style="opacity:.25"' : ''}>${pieceSVG(i)}</button>`).join('');
   for (const b of $('lbSwatch').querySelectorAll('.swatch')) b.onclick = () => { if (b.disabled) return; sfx.tap(); online.color = +b.dataset.c; saveOnline(); NET?.send({ t: 'color', c: +b.dataset.c }); };
-  const host = R && R.host === MYPID;
+  const host = R && R.host === MYPID && !R.quick;
+  for (const id of ['lbRoomCard', 'lbColourH', 'lbSwatch']) $(id).hidden = !!R?.quick;
   $('lbRules').textContent = R ? `Shells: ${R.rules.p === 0.5 ? 'fair 50/50' : 'realistic'} · ${R.rules.killToEnter ? 'capture before the inner ring' : 'inner ring always open'}` : '';
   const conn = NET?.state;
   $('lbHint').textContent = !R ? (conn === 'reconnecting' ? 'Reconnecting…' : 'Connecting…')
+    : R.quick && R.phase === 'done' ? 'Game over. Find another match from the Play online screen.'
     : R.phase === 'done' ? (host ? 'Game over. Start a new game when everyone is back.' : 'Game over. Waiting for the host to start again.')
     : host ? (players.length < 2 ? 'Share the code. You can start once a friend joins.' : 'Everyone in? Start when ready.')
     : 'Waiting for the host to start the game.';
@@ -1220,7 +1253,7 @@ function startOnline(R) {
   const me = R.players.findIndex((p) => p.pid === MYPID);
   if (me < 0) return;
   const players = R.players.map((p, i) => ({ kind: i === me ? 'human' : 'remote', name: i === me ? 'You' : p.name, color: p.color, pid: p.pid }));
-  const cfg = { mode: 'online', code: R.code, gameNo: R.games, me, n: R.game.n, seats: R.game.seat, rules: R.rules, players };
+  const cfg = { mode: 'online', quick: !!R.quick, code: R.code, gameNo: R.games, me, n: R.game.n, seats: R.game.seat, rules: R.rules, players };
   NET.clearEvents();
   NET.lastSeq = R.seq;
   const fresh = R.game.throws === 0 && R.step === 'throw';

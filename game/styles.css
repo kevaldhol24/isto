@@ -388,3 +388,15 @@ svg { display: block; }
 .pl.away .av { opacity: .45; filter: grayscale(.7); }
 .pl .away-tag { display: none; font-size: 11px; color: var(--mute); }
 .pl.away .away-tag { display: inline; }
+.quick-card { margin-top: 16px; padding: 4px 14px 16px; border-radius: 18px; border: 1px solid #f6c44555; background: linear-gradient(180deg, #f6c4451a, #00000026); display: grid; gap: 10px; }
+.quick-card h3 { color: var(--thread); font-size: 17px; }
+.quick-card .hint { margin: -6px 0 0; }
+.friends-h { margin-top: 22px !important; }
+.queue { min-height: 70vh; align-content: center; justify-items: center; text-align: center; }
+.queue .btn { width: min(320px, 100%); }
+.queue-h { font: 400 26px/1.2 "Yatra One", serif !important; color: var(--thread) !important; margin: 8px 0 0 !important; }
+.queue-shells { display: flex; gap: 12px; height: 70px; align-items: center; }
+.queue-shells span { width: 44px; animation: qbob 1.4s ease-in-out infinite; }
+.queue-shells span:nth-child(2) { animation-delay: .15s; } .queue-shells span:nth-child(3) { animation-delay: .3s; } .queue-shells span:nth-child(4) { animation-delay: .45s; }
+.queue-shells svg { width: 100%; height: auto; }
+@keyframes qbob { 0%, 100% { transform: translateY(0) rotate(-8deg); } 50% { transform: translateY(-14px) rotate(10deg); } }

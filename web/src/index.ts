@@ -1,4 +1,5 @@
 import { Room } from './room';
+import { Matchmaker } from './match';
 import { TUNING } from '../../src/tuning.js';
 
 /**
@@ -6,13 +7,15 @@ import { TUNING } from '../../src/tuning.js';
  * - Static assets: the game itself (web/public, made by web/build.js).
  * - `POST /api/rooms`         creates an online room and answers its code.
  * - `GET  /api/room/<CODE>`   WebSocket into that room (web/src/room.ts).
+ * - `GET  /api/match`         WebSocket into quick match (web/src/match.ts); plain GET = players waiting.
  * - `/health`.
  */
-export { Room };
+export { Room, Matchmaker };
 
 interface Env {
   ASSETS: Fetcher;
   ROOMS: DurableObjectNamespace<Room>;
+  MATCH: DurableObjectNamespace<Matchmaker>;
 }
 
 // No 0/O, 1/I/L: codes are read aloud and typed on phones.
@@ -52,6 +55,8 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     }
     return json({ error: 'busy' }, 503);
   }
+
+  if (url.pathname === '/api/match') return env.MATCH.get(env.MATCH.idFromName('match')).fetch(req);
 
   const m = url.pathname.match(/^\/api\/room\/([A-Za-z0-9]{5})$/);
   if (m) {
