@@ -9,4 +9,13 @@ compatibility_date = "2025-09-01"
 directory = "./public"
 binding = "ASSETS"
 # The Worker only runs for its own paths; every other request is a plain static file.
-run_worker_first = ["/health"]
+run_worker_first = ["/health", "/api/*"]
+
+# Online rooms (D-021): one SQLite Durable Object per room code (free plan friendly, hibernating WebSockets).
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "Room"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room"]

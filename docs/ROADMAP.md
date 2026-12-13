@@ -11,7 +11,8 @@ Work top to bottom. Tick boxes as you go and keep **Current status** up to date.
 - **P1 (Google Play) prepared:** Android app (Capacitor, `app/`), signed-bundle CI, store listing and graphics in `store/`. Waiting on Keval's account steps in `docs/PLAYSTORE.md` (tick its Status list as steps are done).
 - **Admin is read-only stats (D-019):** players, ranks, wins/losses, every game with its cowrie throws, difficulty verdicts. Nothing is tuned live any more.
 - **Hosting moved to Cloudflare (D-020):** https://ishto.keval-dhol08.workers.dev; Pages redirects there.
-- **Next (Keval, 13 Dec):** online multiplayer with rooms on Cloudflare. Play Store secrets later.
+- **Online play (D-021):** friends' rooms by code on the `ishto` Worker; the room referees with the real engine.
+- **Next:** board from your own seat online; quick match; Play Store secrets later.
 
 ## B1: Bot foundation
 - [x] Rules engine with tests, deterministic, ~25k games/s

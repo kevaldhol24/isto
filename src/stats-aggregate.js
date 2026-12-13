@@ -66,7 +66,7 @@ export function aggregate(records, { targetWin = 0.55 } = {}) {
   const perInstall = [...installs.values()].map((l) => l.length);
   const bands = [[1, 1], [2, 4], [5, 9], [10, 24], [25, Infinity]];
   const overview = {
-    games: all.length, installs: installs.size, botGames: bot.length, passGames: all.length - bot.length,
+    games: all.length, installs: installs.size, botGames: bot.length, onlineGames: all.filter((r) => r.mode === 'online').length, passGames: all.filter((r) => r.mode === 'pass').length,
     medianSecs: median(all.map((r) => r.secs).filter((x) => x > 0)), medianThrows: median(all.map((r) => r.throws)),
     gamesPerInstall: bands.map(([a, b]) => ({ label: b === Infinity ? `${a}+` : a === b ? `${a}` : `${a}–${b}`, n: perInstall.filter((x) => x >= a && x <= b).length })),
     resumedShare: all.length ? all.filter((r) => r.resumed).length / all.length : 0,
@@ -202,7 +202,7 @@ export function luck(rolls, p) {
 }
 
 const humanSeat = (r) => r.players.findIndex((p) => p.kind === 'human');
-const result = (r) => (r.mode !== 'bot' ? 'pass' : r.won ? 'won' : 'lost');
+const result = (r) => (r.mode === 'pass' || r.won == null ? 'pass' : r.won ? 'won' : 'lost');
 
 /** One finished game, as the admin page lists it. */
 export function gameRow(r) {
@@ -239,7 +239,8 @@ export function playerTable(records) {
     const last = list[list.length - 1];
     rows.push({
       iid, tag: String(iid).slice(0, 8), plat: last.plat, app: last.app, first: list[0].ts, last: last.ts,
-      games: list.length, botGames: bot.length, passGames: list.length - bot.length, wins, losses: bot.length - wins,
+      games: list.length, botGames: bot.length, passGames: list.filter((r) => r.mode === 'pass').length, wins, losses: bot.length - wins,
+      onlineGames: list.filter((r) => r.mode === 'online').length, onlineWins: list.filter((r) => r.mode === 'online' && r.won).length,
       rate: bot.length ? wins / bot.length : null,
       rating: lastRated?.ratingAfter ?? null, peak: rated.length ? Math.max(...rated.map((r) => r.ratingAfter)) : null,
       provisional: lastRated ? !!lastRated.provisional : true,
