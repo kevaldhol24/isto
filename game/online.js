@@ -112,8 +112,9 @@ export class RoomLink {
  * on: { queue(waiting), matched(code), status(state) }
  */
 export class MatchLink {
-  constructor(n, on) {
-    this.n = n; this.on = on; this.closed = false; this.tries = 0;
+  /** Quick match is 2 players (D-023). `me` = {rating, streak}: a computer stand-in is matched to it. */
+  constructor(me, on) {
+    this.me = me; this.on = on; this.closed = false; this.tries = 0; this.since = Date.now();
     this.connect();
     this.ping = setInterval(() => this.ws?.readyState === 1 && this.ws.send('{"t":"ping"}'), 25000);
   }
@@ -122,11 +123,11 @@ export class MatchLink {
     let ws;
     try { ws = new WebSocket(serverBase().replace(/^http/, 'ws') + '/api/match'); } catch { this.retry(); return; }
     this.ws = ws;
-    ws.onopen = () => { this.tries = 0; this.on.status?.('open'); ws.send(JSON.stringify({ t: 'find', n: this.n })); };
+    ws.onopen = () => { this.tries = 0; this.on.status?.('open'); ws.send(JSON.stringify({ t: 'find', n: 2, rating: this.me.rating, streak: this.me.streak, since: this.since })); };
     ws.onmessage = (e) => {
       let m; try { m = JSON.parse(e.data); } catch { return; }
-      if (m.t === 'queue') this.on.queue?.(m.waiting);
-      if (m.t === 'matched') { this.closed = true; clearInterval(this.ping); this.on.matched?.(m.code); }
+      if (m.t === 'queue') this.on.queue?.(m);
+      if (m.t === 'matched') { this.closed = true; clearInterval(this.ping); this.on.matched?.(m.code, !!m.bot); }
     };
     ws.onclose = () => { if (this.ws === ws) { this.ws = null; this.retry(); } };
   }

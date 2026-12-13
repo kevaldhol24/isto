@@ -49,7 +49,12 @@
   "leftSeconds": 1.2,
   "maxPlayers": 4,
   "matchJoinSeconds": 15,
-  "matchBotSeconds": 45,
+  "matchFillSeconds": 30,
+  "botThink": {
+   "throw": 1700,
+   "move": 1300,
+   "jitter": 700
+  },
   "idleHours": 24
  },
  "stats": {

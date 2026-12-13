@@ -411,7 +411,7 @@ function renderPlayers() {
     const av = p.kind === 'bot' ? avatarSVG(p.character, p.color) : humanAvatarSVG(p.color, p.name);
     rows[row][side] = `<div class="pl ${p.kind} ${side}" id="pl${i}" style="--c:${c}">
       <div class="av">${av}</div>
-      <div class="meta"><span class="nm">${esc(p.name)}${G.cfg.mode === 'online' ? ' <small class="away-tag">away</small>' : ''}${G.cfg.mode === 'bot' ? `<small class="rt">${p.kind === 'bot' ? (p.rating ?? botRating(p.skill, p.personality)) : ratingTxt()}</small>` : ''}</span><span class="pips" id="pp${i}"></span></div>
+      <div class="meta"><span class="nm">${esc(p.name)}${G.cfg.mode === 'online' ? ' <small class="away-tag">away</small>' : ''}${G.cfg.mode === 'bot' || G.cfg.vsBot ? `<small class="rt">${p.kind === 'bot' ? (p.rating ?? botRating(p.skill, p.personality)) : ratingTxt()}</small>` : ''}</span><span class="pips" id="pp${i}"></span></div>
       <div class="bubble" id="bb${i}"></div></div>`;
   });
   const fill = (r) => (r.left || '<div class="pl empty left"></div>') + (r.right || '<div class="pl empty right"></div>');
@@ -759,7 +759,7 @@ async function loop(token) {
         } else {
           setTray(false, `<i></i><b>${esc(P.name)}</b>is throwing…`, color);
         }
-        startTimer(pl, () => onTimeout('throw', pl));
+        if (P.kind !== 'bot') startTimer(pl, () => onTimeout('throw', pl));
         ev = await NET.next();
         if (!live()) return;
         pendingThrow = null; stopTimer();
@@ -824,7 +824,7 @@ async function loop(token) {
           refreshGhosts();
           if (moves.length === 1 && settings.auto) setTimeout(() => choose(moves[0]), reduced ? 100 : 650 * speed() + 150);
         } else setTray(false, `<i></i><b>${esc(P.name)}</b>is moving · ${roll}`, color);
-        startTimer(pl, () => onTimeout('move', pl, roll, moves));
+        if (P.kind !== 'bot') startTimer(pl, () => onTimeout('move', pl, roll, moves));
         mv = await NET.next();
         if (!live()) return;
         pendingMove = null; stopTimer();
@@ -919,14 +919,15 @@ function finish() {
   setTray(false, '', '#000');
   const youWon = G.cfg.mode === 'bot' ? w === 0 : G.cfg.mode === 'online' ? w === G.cfg.me : true;
   let levelHtml = '';
-  if (G.cfg.mode === 'bot') {
-    // Every game against the computer is rated (D-013).
+  if (G.cfg.mode === 'bot' || G.cfg.vsBot) {
+    // Every game against the computer is rated (D-013), including a quick match filled with a computer player (D-023).
+    const meI = G.cfg.mode === 'bot' ? 0 : G.cfg.me;
     const before = profile.rating, wasProv = isProvisional(profile);
     G.ratingBefore = before;
     if (!profile.history.length) store.set('ratingStart', before);
     const bots = G.cfg.players.filter((p) => p.kind === 'bot');
     const opp = bots.reduce((a, p) => a + (p.rating ?? botRating(p.skill, p.personality)), 0) / bots.length;
-    recordGame(profile, { botRating: opp, won: w === 0, players: s.n });
+    recordGame(profile, { botRating: opp, won: w === meI, players: s.n });
     saveProfile();
     const d = profile.rating - before;
     levelHtml = `<div class="lv"><span class="from">${before}</span><span class="arr">→</span><b id="rtNow" data-from="${before}" data-to="${profile.rating}">${before}</b><span class="delta ${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${d > 0 ? '+' : d < 0 ? '−' : '±'}${Math.abs(d)}</span></div>
@@ -970,11 +971,11 @@ $('homeBtn').onclick = () => { sfx.tap(); stopPetals(); closeSheet(); if (G?.cfg
 /** One anonymous summary of the finished game (D-014). */
 function sendStats(w, youWon, ratingBefore) {
   const s = G.s, c = G.cfg, st = G.stats;
-  const per = c.players.map((p, i) => ({ kind: c.mode === 'online' ? (i === c.me ? 'human' : 'remote') : p.kind, pers: p.personality, skill: p.skill, rating: p.rating, throws: st.throws[i], rolls: st.rollsBy?.[i] ?? null, caps: st.caps[i], lost: st.lost[i], home: [...s.pos.slice(i * PAWNS, i * PAWNS + PAWNS)].filter((x) => x === HOME).length }));
+  const per = c.players.map((p, i) => ({ kind: c.mode === 'online' && p.kind !== 'bot' ? (i === c.me ? 'human' : 'remote') : p.kind, pers: p.personality, skill: p.skill, rating: p.rating, throws: st.throws[i], rolls: st.rollsBy?.[i] ?? null, caps: st.caps[i], lost: st.lost[i], home: [...s.pos.slice(i * PAWNS, i * PAWNS + PAWNS)].filter((x) => x === HOME).length }));
   Stats.recordGame({
     mode: c.mode, diff: c.diff ?? null, n: s.n, p: c.rules.p, kill: c.rules.killToEnter,
     winner: w, won: c.mode === 'pass' ? null : youWon, firstPlayer: st.firstPlayer,
-    ratingBefore, ratingAfter: c.mode === 'bot' ? profile.rating : null, gamesPlayed: profile.games, provisional: isProvisional(profile),
+    ratingBefore, ratingAfter: ratingBefore != null ? profile.rating : null, gamesPlayed: profile.games, provisional: isProvisional(profile),
     throws: s.throws, secs: Math.round(playedMs() / 1000), timeouts: st.timeouts, rolls: st.rolls,
     resumed: !!st.resumed, players: per,
   });
@@ -1077,7 +1078,7 @@ function renderHowto() {
 
 /* ------------------------------------------------------------------ online rooms (D-021) */
 let NET = null, ROOM = null, MYPID = null;
-const online = Object.assign({ name: '', color: 0, p: 0.4, kill: true, qn: 2 }, store.get('online', {}));
+const online = Object.assign({ name: '', color: 0, p: 0.4, kill: true }, store.get('online', {}));
 let MATCH = null, matchT = 0;
 const saveOnline = () => store.set('online', online);
 const ERRORS = {
@@ -1104,27 +1105,28 @@ function renderOnlineStart() {
   for (const b of $('onSwatch').querySelectorAll('.swatch')) b.onclick = () => { sfx.tap(); online.color = +b.dataset.c; saveOnline(); renderOnlineStart(); };
   for (const b of $('onShell').querySelectorAll('button')) { b.setAttribute('aria-pressed', String(+b.dataset.v === online.p)); b.onclick = () => { sfx.tap(); online.p = +b.dataset.v; saveOnline(); renderOnlineStart(); }; }
   $('onKill').setAttribute('aria-checked', String(online.kill));
-  for (const b of $('qmN').querySelectorAll('button')) { b.setAttribute('aria-pressed', String(+b.dataset.v === online.qn)); b.onclick = () => { sfx.tap(); online.qn = +b.dataset.v; saveOnline(); renderOnlineStart(); }; }
 }
 
 /* quick match (D-022) */
 $('qmFind').onclick = () => { unlockAudio(); sfx.tap(); if (needName()) return; findMatch(); };
 $('qmCancel').onclick = () => { sfx.tap(); stopMatch(); openOnline(); };
-$('qmBot').onclick = () => { sfx.tap(); stopMatch(); setup.mode = 'bot'; openSetup(); };
 function findMatch() {
   stopMatch();
-  const n = online.qn;
   show('online'); panel('onQueue');
   $('qmShells').innerHTML = [true, false, true, false].map((up) => `<span>${shellSVG(up)}</span>`).join('');
-  $('qmTitle').textContent = 'Looking for players…';
-  $('qmHint').textContent = `A table for ${n}. Connecting…`;
-  $('qmBot').hidden = true;
-  const t0 = Date.now();
-  matchT = setInterval(() => { if (Date.now() - t0 > TUNING.online.matchBotSeconds * 1000) $('qmBot').hidden = false; }, 1000);
-  MATCH = new MatchLink(n, {
-    queue: (w) => { $('qmHint').textContent = `A table for ${n}: ${w} of ${n} here. ${w < n ? 'Waiting for ' + (n - w === 1 ? 'one more player' : `${n - w} more players`) + '…' : 'Starting…'}`; },
+  $('qmTitle').textContent = 'Looking for a player…';
+  $('qmHint').textContent = 'Connecting…';
+  // Quick match is one on one. If nobody turns up, the server seats a computer player at your level (D-023).
+  let fillAt = Date.now() + TUNING.online.matchFillSeconds * 1000;
+  const hint = () => {
+    const secs = Math.max(0, Math.ceil((fillAt - Date.now()) / 1000));
+    $('qmHint').textContent = secs > 0 ? `If nobody is free in ${secs}s, you'll play a computer opponent at your level.` : 'Finding you a computer opponent at your level…';
+  };
+  matchT = setInterval(() => { if (MATCH?.ws?.readyState === 1) hint(); }, 1000);
+  MATCH = new MatchLink({ rating: profile.rating, streak: profile.streak }, {
+    queue: (m) => { if (m.fillIn != null) fillAt = Date.now() + m.fillIn; hint(); },
     status: (st) => { if (st === 'reconnecting') $('qmHint').textContent = 'Connection lost. Reconnecting…'; },
-    matched: (code) => { clearInterval(matchT); MATCH = null; sfx.again(); haptic(30); $('qmTitle').textContent = 'Match found!'; joinRoom(code, true); },
+    matched: (code, bot) => { clearInterval(matchT); MATCH = null; sfx.again(); haptic(30); $('qmTitle').textContent = bot ? 'Computer opponent ready' : 'Match found!'; joinRoom(code, true); },
   });
 }
 function stopMatch() { clearInterval(matchT); MATCH?.cancel(); MATCH = null; }
@@ -1252,8 +1254,11 @@ function onRoom(R) {
 function startOnline(R) {
   const me = R.players.findIndex((p) => p.pid === MYPID);
   if (me < 0) return;
-  const players = R.players.map((p, i) => ({ kind: i === me ? 'human' : 'remote', name: i === me ? 'You' : p.name, color: p.color, pid: p.pid }));
-  const cfg = { mode: 'online', quick: !!R.quick, code: R.code, gameNo: R.games, me, n: R.game.n, seats: R.game.seat, rules: R.rules, players };
+  const players = R.players.map((p, i) => p.bot && CHARACTERS[p.bot.character]
+    ? { kind: 'bot', name: CHARACTERS[p.bot.character].name, character: p.bot.character, personality: p.bot.character, skill: p.bot.skill, rating: p.bot.rating, color: p.color, pid: p.pid }
+    : { kind: i === me ? 'human' : 'remote', name: i === me ? 'You' : p.name, color: p.color, pid: p.pid });
+  const others = players.filter((_, i) => i !== me);
+  const cfg = { mode: 'online', quick: !!R.quick, vsBot: others.length > 0 && others.every((p) => p.kind === 'bot'), code: R.code, gameNo: R.games, me, n: R.game.n, seats: R.game.seat, rules: R.rules, players };
   NET.clearEvents();
   NET.lastSeq = R.seq;
   const fresh = R.game.throws === 0 && R.step === 'throw';
