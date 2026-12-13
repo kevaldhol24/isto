@@ -13,6 +13,19 @@ One entry per task or session, **newest at the top**. Append; never rewrite hist
 **Next:** what's left or next up
 ```
 
+## 2026-12-13: Quick match 1 v 1, computer opponent at your level after 30 s
+**Phase:** online · **PR:** quick-bots
+**What:**
+- Quick match is 2 players only; the table-size picker and "Play the computer instead" button are gone.
+- `web/src/match.ts`: `find` carries rating and streak (and when the search began, so a reconnect keeps its place). A DO alarm fires at the oldest searcher's 30 s mark; anyone still alone gets a quick room with one computer seat from `levelBot()` (`pickOpponent`, `targetWin 0.5`). `queue` messages carry `fillIn` for the countdown.
+- `web/src/room.ts`: computer seats (`BotSeat`): created with the room, take a colour left over at start, always "on", play with `skillBot` after `botThink` pauses. A quick room needs a person to start; it closes if every person leaves.
+- Game: countdown hint while searching, the bot shown as its character with rating, no timer ring on its turns, and the game is rated like a computer game (D-023). Stats record the seat as kind `bot`.
+- `TUNING.online.matchFillSeconds 30`, `botThink {throw 1700, move 1300, jitter 700}`; `matchBotSeconds` removed. New `test/match.test.js`: the stand-in's expected win is 0.5 ± 0.06 at low, middle and high ratings (200 picks each).
+**Why:** Keval: "if in 30s no player found then we start with both and bot must be at same level as player" and "find match online must be 2 player only" (D-023).
+**How:** `wrangler dev` + headless Chrome: two people searching were paired at once (both screens show each other); one person alone saw the countdown, got Chintu (rating 1229, skill 56) against their 1200 after 30 s, played to the end (Chintu won, rating 1200 → 1163), no console errors. No bot weights or rules changed, so no recalibration.
+**Result / feedback:** `npm test` 21/21, `tsc --noEmit` clean.
+**Next:** report or hide offensive names; Play Data safety answers for the online name.
+
 ## 2026-12-13: Quick match with strangers
 **Phase:** online · **PR:** quick-match
 **What:**

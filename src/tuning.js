@@ -46,7 +46,8 @@ export const TUNING = {
     leftSeconds: 1.2,      // a player who left the game: their turns are played quickly
     maxPlayers: 4,
     matchJoinSeconds: 15,  // quick match: once matched, players have this long to arrive before the room starts without them
-    matchBotSeconds: 45,   // quick match: after this long with nobody found, offer a game against the computer
+    matchFillSeconds: 30,  // quick match: after this long with nobody found, play a computer opponent at your level (D-023)
+    botThink: { throw: 1700, move: 1300, jitter: 700 }, // a computer player's pause before each throw and move, ms (covers the other screen's animations)
     idleHours: 24,         // an untouched room is deleted after this long
   },
   // Bot pacing in the game UI, milliseconds.

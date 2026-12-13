@@ -16,12 +16,14 @@ import { TUNING } from '../../src/tuning.js';
  *                 presence {pl|pid, on} · error {code} · pong
  */
 
-const ON = TUNING.online as { matchJoinSeconds: number; turnSeconds: number; graceSeconds: number; awaySeconds: number; leftSeconds: number; maxPlayers: number; idleHours: number };
+const ON = TUNING.online as { matchJoinSeconds: number; turnSeconds: number; graceSeconds: number; awaySeconds: number; leftSeconds: number; maxPlayers: number; idleHours: number; botThink: { throw: number; move: number; jitter: number } };
 const NAME_MAX = 14;
 const autoBot = makeBot({ type: 'heuristic' });
 
 type Step = 'throw' | 'move';
-interface Player { pid: string; key: string; name: string; color: number; on: boolean; left: boolean }
+/** A computer opponent in a quick-match room (D-023): it plays at the player's level and is shown as a computer. */
+export interface BotSeat { personality: string; skill: number; rating: number }
+interface Player { pid: string; key: string; name: string; color: number; on: boolean; left: boolean; bot?: BotSeat }
 interface GameState { n: number; seat: number[]; pos: number[]; kills: number[]; cur: number; winner: number; throws: number }
 interface State {
   code: string;
@@ -62,6 +64,12 @@ function fromEngine(s: ReturnType<typeof newGame>): GameState {
 
 export class Room extends DurableObject {
   private st: State | null = null;
+  private brains = new Map<string, ReturnType<typeof makeBot>>();
+  private brain(p: Player) {
+    let b = this.brains.get(p.pid);
+    if (!b) { b = makeBot({ type: 'skill', skill: p.bot!.skill, personality: p.bot!.personality }); this.brains.set(p.pid, b); }
+    return b;
+  }
 
   private async load(): Promise<State | null> {
     if (!this.st) this.st = (await this.ctx.storage.get<State>('room')) ?? null;
@@ -74,9 +82,11 @@ export class Room extends DurableObject {
   }
 
   /** Called by the Worker when a player creates a room with this code. False if the code is taken. */
-  async create(code: string, rules: Record<string, unknown>, quick?: number): Promise<boolean> {
+  async create(code: string, rules: Record<string, unknown>, quick?: number, bots: BotSeat[] = []): Promise<boolean> {
     if (await this.load()) return false;
-    this.st = { code, phase: 'lobby', host: '', players: [], rules, game: null, step: 'throw', roll: 0, shells: [], moves: [], deadline: 0, seq: 0, touched: Date.now(), games: 0 };
+    // Computer seats get their colour when the game starts, after the people have chosen theirs.
+    const players: Player[] = bots.slice(0, 3).map((b, i) => ({ pid: `bot-${i}`, key: '', name: b.personality, color: -1, on: true, left: false, bot: b }));
+    this.st = { code, phase: 'lobby', host: '', players, rules, game: null, step: 'throw', roll: 0, shells: [], moves: [], deadline: 0, seq: 0, touched: Date.now(), games: 0 };
     if (quick) this.st.quick = { n: quick, startBy: Date.now() + ON.matchJoinSeconds * 1000 };
     await this.save();
     await this.ctx.storage.setAlarm(quick ? this.st.quick!.startBy : Date.now() + ON.idleHours * 3_600_000);
@@ -86,6 +96,9 @@ export class Room extends DurableObject {
   /** Deals seats and starts the game (host's Start, or a full quick-match room). */
   private async begin() {
     const S = this.st!;
+    // People first in seat order, then computer players, which take the colours left over.
+    S.players.sort((a, b) => +!!a.bot - +!!b.bot);
+    for (const p of S.players) if (p.color < 0) p.color = [0, 1, 2, 3].find((c) => !S.players.some((x) => x.color === c))!;
     const n = S.players.length;
     const s = newGame(n, (SEATS_FOR as Record<number, number[]>)[n]);
     s.cur = (rand() * n) | 0; // who throws first is drawn by the room
@@ -122,7 +135,7 @@ export class Room extends DurableObject {
     const S = this.st!;
     return {
       t: 'room', code: S.code, phase: S.phase, host: S.host, rules: S.rules, seq: S.seq, games: S.games,
-      players: S.players.map((p) => ({ pid: p.pid, name: p.name, color: p.color, on: p.on, left: p.left })),
+      players: S.players.map((p) => ({ pid: p.pid, name: p.name, color: p.color, on: p.on, left: p.left, ...(p.bot ? { bot: { character: p.bot.personality, skill: p.bot.skill, rating: p.bot.rating } } : {}) })),
       quick: S.quick?.n ?? 0, game: S.game, step: S.step, roll: S.roll, shells: S.shells, moves: S.moves,
       left: S.phase === 'play' ? Math.max(0, S.deadline - Date.now()) : 0,
     };
@@ -147,13 +160,13 @@ export class Room extends DurableObject {
       let p = S.players.find((x) => x.key === key);
       if (!p) {
         if (S.phase !== 'lobby') return err('started');
-        if (S.players.length >= ON.maxPlayers) return err('full');
+        if (S.players.length >= (S.quick?.n ?? ON.maxPlayers)) return err('full');
         const used = new Set(S.players.map((x) => x.color));
         const want = Number(m.color);
         const color = Number.isInteger(want) && want >= 0 && want < 4 && !used.has(want) ? want : [0, 1, 2, 3].find((c) => !used.has(c))!;
         p = { pid: key.slice(0, 10), key, name: cleanName(m.name) || `Player ${S.players.length + 1}`, color, on: true, left: false };
         S.players.push(p);
-        if (!S.host) S.host = p.pid;
+        if (!S.host || S.host.startsWith('bot-')) S.host = p.pid;
       } else {
         const name = cleanName(m.name);
         if (name && S.phase === 'lobby') p.name = name;
@@ -212,7 +225,14 @@ export class Room extends DurableObject {
         } else {
           S.players[me].left = true;
           if (S.phase === 'play' && S.game!.cur === me) S.deadline = Math.min(S.deadline, Date.now() + ON.leftSeconds * 1000);
-          if (S.host === pid) S.host = S.players.find((x) => !x.left)?.pid ?? S.host;
+          if (S.host === pid) S.host = S.players.find((x) => !x.left && !x.bot)?.pid ?? S.host;
+          if (S.players.every((x) => x.left || x.bot)) {
+            // Only computer players left: nobody to play for, so the room closes.
+            ws.serializeAttachment(null);
+            try { ws.close(1000, 'left'); } catch { /* ignore */ }
+            await this.ctx.storage.deleteAll(); this.st = null;
+            return;
+          }
         }
         ws.serializeAttachment(null);
         await this.save();
@@ -257,6 +277,7 @@ export class Room extends DurableObject {
 
   private deadlineFor(i: number): number {
     const p = this.st!.players[i];
+    if (p.bot) { const T = ON.botThink; return Date.now() + (this.st!.step === 'move' ? T.move : T.throw) + rand() * T.jitter; }
     return Date.now() + (p.left ? ON.leftSeconds : !p.on ? ON.awaySeconds : ON.turnSeconds + ON.graceSeconds) * 1000;
   }
 
@@ -324,16 +345,17 @@ export class Room extends DurableObject {
     if (S.quick && S.phase === 'lobby' && Date.now() >= S.quick.startBy - 50) {
       // Someone matched never arrived: start with who's here, or close the room.
       const here = S.players.filter((p) => p.on);
-      if (here.length >= 2) { S.players = here; if (!here.some((p) => p.pid === S.host)) S.host = here[0].pid; await this.begin(); }
+      if (here.length >= 2 && here.some((p) => !p.bot)) { S.players = here; if (!here.some((p) => p.pid === S.host)) S.host = here[0].pid; await this.begin(); }
       else { this.broadcast({ t: 'error', code: 'match-lost' }); for (const ws of this.ctx.getWebSockets()) { try { ws.close(4004, 'gone'); } catch { /* ignore */ } } await this.ctx.storage.deleteAll(); this.st = null; }
       return;
     }
     if (S.phase === 'play' && S.deadline && Date.now() >= S.deadline - 50) {
-      // Out of time (or away): the room plays this turn for them, with a sensible move (never the shells).
+      // A computer player's turn, or a person out of time (or away): the room plays it, choosing a move (never the shells).
       if (S.step === 'throw') await this.doThrow();
       else {
         const g = toEngine(S.game!);
-        const k = S.moves.length === 1 ? S.moves[0] : autoBot.choose(g, S.rules, S.roll, S.moves, rand);
+        const P = S.players[g.cur];
+        const k = S.moves.length === 1 ? S.moves[0] : (P.bot ? this.brain(P) : autoBot).choose(g, S.rules, S.roll, S.moves, rand);
         await this.doMove(k);
       }
       return;
