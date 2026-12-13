@@ -13,6 +13,18 @@ One entry per task or session, **newest at the top**. Append; never rewrite hist
 **Next:** what's left or next up
 ```
 
+## 2026-12-13: Quick match with strangers
+**Phase:** online · **PR:** quick-match
+**What:**
+- Shipped: PRs #10 and #11 merged; the game and online rooms are live at https://ishto.keval-dhol08.workers.dev (site.yml deploy passed, Pages redirects). Ops Worker redeployed so it accepts stats from the new address.
+- `web/src/match.ts`: `Matchmaker` Durable Object at `/api/match` (WebSocket; plain GET = how many wait at each size). Queue by table size, oldest first; opens a quick room per full table.
+- `web/src/room.ts`: quick rooms (`create(code, rules, n)`) start by themselves when n have joined, or after `matchJoinSeconds` with whoever arrived (2+), else close with `match-lost`. Start refactored into `begin()`. Host controls and "again" are off in quick rooms.
+- Game: Quick match card on the Play online screen (2, 3 or 4 players), a searching screen with the count and Cancel, "Play the computer instead" after `matchBotSeconds`, straight into the game when matched, "Find another match" on the final sheet. `TUNING.online.matchJoinSeconds`, `matchBotSeconds`.
+**Why:** Keval chose "Rooms plus quick match" (D-022).
+**How:** `wrangler dev` + headless Chrome: a 2-player quick match played to the end (same final positions on both screens), and a 3-player match where one player's room connection is blocked: the other two waited, then the room started with 2 after 15 s.
+**Result / feedback:** `npm test` green, `tsc --noEmit` clean.
+**Next:** a way to report or hide offensive names if quick match gets busy; Play Data safety answers for the online name.
+
 ## 2026-12-13: Online multiplayer: friends' rooms on Cloudflare
 **Phase:** online · **PR:** online-rooms
 **What:**

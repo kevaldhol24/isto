@@ -48,6 +48,8 @@
   "awaySeconds": 5,
   "leftSeconds": 1.2,
   "maxPlayers": 4,
+  "matchJoinSeconds": 15,
+  "matchBotSeconds": 45,
   "idleHours": 24
  },
  "stats": {

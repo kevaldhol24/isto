@@ -16,7 +16,7 @@ import { TUNING } from '../../src/tuning.js';
  *                 presence {pl|pid, on} · error {code} · pong
  */
 
-const ON = TUNING.online as { turnSeconds: number; graceSeconds: number; awaySeconds: number; leftSeconds: number; maxPlayers: number; idleHours: number };
+const ON = TUNING.online as { matchJoinSeconds: number; turnSeconds: number; graceSeconds: number; awaySeconds: number; leftSeconds: number; maxPlayers: number; idleHours: number };
 const NAME_MAX = 14;
 const autoBot = makeBot({ type: 'heuristic' });
 
@@ -38,6 +38,8 @@ interface State {
   seq: number;
   touched: number;
   games: number;
+  /** Quick match: the room starts by itself when this many have joined (or at startBy with 2+). */
+  quick?: { n: number; startBy: number };
 }
 
 type Msg = Record<string, unknown> & { t?: string };
@@ -72,12 +74,29 @@ export class Room extends DurableObject {
   }
 
   /** Called by the Worker when a player creates a room with this code. False if the code is taken. */
-  async create(code: string, rules: Record<string, unknown>): Promise<boolean> {
+  async create(code: string, rules: Record<string, unknown>, quick?: number): Promise<boolean> {
     if (await this.load()) return false;
     this.st = { code, phase: 'lobby', host: '', players: [], rules, game: null, step: 'throw', roll: 0, shells: [], moves: [], deadline: 0, seq: 0, touched: Date.now(), games: 0 };
+    if (quick) this.st.quick = { n: quick, startBy: Date.now() + ON.matchJoinSeconds * 1000 };
     await this.save();
-    await this.ctx.storage.setAlarm(Date.now() + ON.idleHours * 3_600_000);
+    await this.ctx.storage.setAlarm(quick ? this.st.quick!.startBy : Date.now() + ON.idleHours * 3_600_000);
     return true;
+  }
+
+  /** Deals seats and starts the game (host's Start, or a full quick-match room). */
+  private async begin() {
+    const S = this.st!;
+    const n = S.players.length;
+    const s = newGame(n, (SEATS_FOR as Record<number, number[]>)[n]);
+    s.cur = (rand() * n) | 0; // who throws first is drawn by the room
+    S.game = fromEngine(s);
+    S.phase = 'play'; S.step = 'throw'; S.roll = 0; S.shells = []; S.moves = [];
+    for (const p of S.players) p.left = false;
+    S.seq++;
+    S.deadline = this.deadlineFor(S.game.cur);
+    await this.save();
+    this.broadcast(this.snapshot());
+    await this.schedule();
   }
 
   async exists(): Promise<boolean> { return !!(await this.load()); }
@@ -104,7 +123,7 @@ export class Room extends DurableObject {
     return {
       t: 'room', code: S.code, phase: S.phase, host: S.host, rules: S.rules, seq: S.seq, games: S.games,
       players: S.players.map((p) => ({ pid: p.pid, name: p.name, color: p.color, on: p.on, left: p.left })),
-      game: S.game, step: S.step, roll: S.roll, shells: S.shells, moves: S.moves,
+      quick: S.quick?.n ?? 0, game: S.game, step: S.step, roll: S.roll, shells: S.shells, moves: S.moves,
       left: S.phase === 'play' ? Math.max(0, S.deadline - Date.now()) : 0,
     };
   }
@@ -145,6 +164,7 @@ export class Room extends DurableObject {
       ws.serializeAttachment({ pid: p.pid });
       await this.save();
       this.send(ws, { t: 'you', pid: p.pid });
+      if (S.quick && S.phase === 'lobby' && S.players.length >= S.quick.n) { await this.begin(); return; }
       this.broadcast(this.snapshot());
       await this.schedule();
       return;
@@ -164,19 +184,10 @@ export class Room extends DurableObject {
       }
       case 'start': {
         if (S.phase !== 'lobby') return err('started');
+        if (S.quick) return err('quick');
         if (pid !== S.host) return err('not-host');
         if (S.players.length < 2) return err('need-two');
-        const n = S.players.length;
-        const s = newGame(n, (SEATS_FOR as Record<number, number[]>)[n]);
-        s.cur = (rand() * n) | 0; // who throws first is drawn by the room
-        S.game = fromEngine(s);
-        S.phase = 'play'; S.step = 'throw'; S.roll = 0; S.shells = []; S.moves = [];
-        for (const p of S.players) p.left = false;
-        S.seq++;
-        S.deadline = this.deadlineFor(S.game.cur);
-        await this.save();
-        this.broadcast(this.snapshot());
-        await this.schedule();
+        await this.begin();
         return;
       }
       case 'throw': {
@@ -212,6 +223,7 @@ export class Room extends DurableObject {
       }
       case 'again': {
         if (S.phase !== 'done') return err('not-done');
+        if (S.quick) return err('quick');
         if (pid !== S.host) return err('not-host');
         S.players = S.players.filter((p) => !p.left);
         S.phase = 'lobby'; S.game = null; S.seq++;
@@ -297,7 +309,8 @@ export class Room extends DurableObject {
   private async schedule() {
     const S = this.st!;
     const idle = S.touched + ON.idleHours * 3_600_000;
-    await this.ctx.storage.setAlarm(S.phase === 'play' && S.deadline ? Math.min(S.deadline, idle) : idle);
+    const at = S.phase === 'play' && S.deadline ? Math.min(S.deadline, idle) : S.quick && S.phase === 'lobby' ? Math.min(S.quick.startBy, idle) : idle;
+    await this.ctx.storage.setAlarm(at);
   }
 
   async alarm(): Promise<void> {
@@ -306,6 +319,13 @@ export class Room extends DurableObject {
     if (Date.now() >= S.touched + ON.idleHours * 3_600_000 && !this.ctx.getWebSockets().length) {
       await this.ctx.storage.deleteAll();
       this.st = null;
+      return;
+    }
+    if (S.quick && S.phase === 'lobby' && Date.now() >= S.quick.startBy - 50) {
+      // Someone matched never arrived: start with who's here, or close the room.
+      const here = S.players.filter((p) => p.on);
+      if (here.length >= 2) { S.players = here; if (!here.some((p) => p.pid === S.host)) S.host = here[0].pid; await this.begin(); }
+      else { this.broadcast({ t: 'error', code: 'match-lost' }); for (const ws of this.ctx.getWebSockets()) { try { ws.close(4004, 'gone'); } catch { /* ignore */ } } await this.ctx.storage.deleteAll(); this.st = null; }
       return;
     }
     if (S.phase === 'play' && S.deadline && Date.now() >= S.deadline - 50) {

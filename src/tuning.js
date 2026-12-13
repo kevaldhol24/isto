@@ -45,6 +45,8 @@ export const TUNING = {
     awaySeconds: 5,        // a disconnected player's turn is played after this long (they may come back)
     leftSeconds: 1.2,      // a player who left the game: their turns are played quickly
     maxPlayers: 4,
+    matchJoinSeconds: 15,  // quick match: once matched, players have this long to arrive before the room starts without them
+    matchBotSeconds: 45,   // quick match: after this long with nobody found, offer a game against the computer
     idleHours: 24,         // an untouched room is deleted after this long
   },
   // Bot pacing in the game UI, milliseconds.
