@@ -47,9 +47,9 @@ const ratingHistory = () => [store.get('ratingStart', null) ?? profile.history[0
 
 /* ------------------------------------------------------------------ boot */
 $('defs').innerHTML = defsSVG();
-// tuning.json first, then the live tuning published from the admin page on top (D-015).
+// tuning.json at start-up (D-008). Nothing is tuned from the ops Worker: it only receives stats (D-019).
 fetch('tuning.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).then((j) => { if (j) applyTuning(j); }).catch(() => {})
-  .then(() => Stats.liveTuning()).then((live) => { if (live) applyTuning(live); }).then(() => Stats.flush());
+  .then(() => Stats.flush());
 
 /* ------------------------------------------------------------------ screens & sheets */
 function show(id) {
@@ -232,7 +232,7 @@ function startGame(cfg, saved) {
   G = {
     cfg, s, token: Symbol('game'),
     bots: cfg.players.map((p) => (p.kind === 'bot' ? makeBot({ type: 'skill', skill: p.skill, personality: p.personality }) : null)),
-    stats: Object.assign({ rolls: { 1: 0, 2: 0, 3: 0, 4: 0, 8: 0 }, timeouts: 0, ms: 0, firstPlayer: s.cur },
+    stats: Object.assign({ rolls: { 1: 0, 2: 0, 3: 0, 4: 0, 8: 0 }, rollsBy: cfg.players.map(() => ({ 1: 0, 2: 0, 3: 0, 4: 0, 8: 0 })), timeouts: 0, ms: 0, firstPlayer: s.cur },
       saved?.stats || { throws: cfg.players.map(() => 0), caps: cfg.players.map(() => 0), lost: cfg.players.map(() => 0), eights: cfg.players.map(() => 0), fours: cfg.players.map(() => 0) }),
     startedAt: performance.now(),
     shells: [true, false, true, false],
@@ -755,6 +755,7 @@ async function loop(token) {
     s.throws++;
     G.stats.throws[pl]++;
     G.stats.rolls[roll] = (G.stats.rolls[roll] || 0) + 1;
+    G.stats.rollsBy[pl][roll] = (G.stats.rollsBy[pl][roll] || 0) + 1;
     if (roll === 8) G.stats.eights[pl]++;
     if (roll === 4) G.stats.fours[pl]++;
     const rn = $('rNum');
@@ -906,7 +907,7 @@ $('homeBtn').onclick = () => { sfx.tap(); stopPetals(); closeSheet(); G = null; 
 /** One anonymous summary of the finished game (D-014). */
 function sendStats(w, youWon, ratingBefore) {
   const s = G.s, c = G.cfg, st = G.stats;
-  const per = c.players.map((p, i) => ({ kind: p.kind, pers: p.personality, skill: p.skill, rating: p.rating, throws: st.throws[i], caps: st.caps[i], lost: st.lost[i], home: [...s.pos.slice(i * PAWNS, i * PAWNS + PAWNS)].filter((x) => x === HOME).length }));
+  const per = c.players.map((p, i) => ({ kind: p.kind, pers: p.personality, skill: p.skill, rating: p.rating, throws: st.throws[i], rolls: st.rollsBy?.[i] ?? null, caps: st.caps[i], lost: st.lost[i], home: [...s.pos.slice(i * PAWNS, i * PAWNS + PAWNS)].filter((x) => x === HOME).length }));
   Stats.recordGame({
     mode: c.mode, diff: c.diff ?? null, n: s.n, p: c.rules.p, kill: c.rules.killToEnter,
     winner: w, won: c.mode === 'bot' ? youWon : null, firstPlayer: st.firstPlayer,

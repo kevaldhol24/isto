@@ -1,5 +1,5 @@
-# Ishto ops: anonymous game summaries (/games), "Delete my stats" (/forget), live tuning (/config)
-# and the admin page (/admin) with its API (/admin/api/...).
+# Ishto ops: anonymous game summaries (/games), "Delete my stats" (/forget)
+# and the read-only stats page (/admin) with its API (/admin/api/...). Nothing is tuned from here (D-019).
 # Deployed by .github/workflows/ops-deploy.yml on a push to the `deploy/ops` branch (see server/README.md).
 # Same pattern as TootRapids' relay and Getaway's ops Worker (D-015, D-018).
 
@@ -7,7 +7,7 @@ name = "ishto-ops"
 main = "src/index.ts"
 compatibility_date = "2025-09-01"
 
-# One SQLite Durable Object keeps the games, the published tuning versions and the admin lockout.
+# One SQLite Durable Object keeps the games and the admin lockout.
 [[durable_objects.bindings]]
 name = "OPS"
 class_name = "Ops"

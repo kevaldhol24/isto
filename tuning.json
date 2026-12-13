@@ -44,8 +44,16 @@
  "stats": {
   "enabled": true,
   "endpoint": "https://ishto-ops.keval-dhol08.workers.dev",
-  "liveTuning": true,
-  "appVersion": "1.0.0"
+  "appVersion": "1.0.0",
+  "targets": {
+   "adaptive": 0.55,
+   "easy": 0.75,
+   "medium": 0.55,
+   "hard": 0.4,
+   "expert": 0.3
+  },
+  "tolerance": 0.07,
+  "minGames": 30
  },
  "weights": {
   "tuned2": [

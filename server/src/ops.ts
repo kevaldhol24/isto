@@ -1,11 +1,10 @@
 import { DurableObject } from 'cloudflare:workers';
-import { checkLive, getPath } from '../../src/live-knobs.js';
-import { normalize, aggregate, suggestions } from '../../src/stats-aggregate.js';
+import { normalize, aggregate, playerTable, gameRow, difficultyVerdicts, shellReport } from '../../src/stats-aggregate.js';
 import { TUNING } from '../../src/tuning.js';
 
 /**
- * One SQLite Durable Object keeps the game summaries, the published live tuning and the admin lockout.
- * Adapted from Getaway's ops Worker.
+ * One SQLite Durable Object keeps the game summaries and the admin lockout. Read-only for the admin page:
+ * nothing here changes the game (D-019). Adapted from Getaway's ops Worker.
  *
  * Free-plan budget: every row written counts (about 100k a day for the account). Each finished game writes one row
  * plus two small counters, and games are capped per install and per day.
@@ -28,7 +27,6 @@ async function hash(s: string): Promise<string> {
   return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-export interface LiveConfig { v?: number; at?: string; note?: string; values: Record<string, unknown> }
 const PLATS = ['all', 'web', 'android'];
 
 type Row = Record<string, SqlStorageValue>;
@@ -46,7 +44,6 @@ export class Ops extends DurableObject<Env> {
     x(`CREATE INDEX IF NOT EXISTS games_day ON games (day)`);
     x(`CREATE TABLE IF NOT EXISTS installs (id TEXT PRIMARY KEY, key TEXT NOT NULL, first TEXT NOT NULL, last TEXT NOT NULL, dayN INTEGER NOT NULL DEFAULT 0)`);
     x(`CREATE TABLE IF NOT EXISTS daycount (day TEXT PRIMARY KEY, n INTEGER NOT NULL)`);
-    x(`CREATE TABLE IF NOT EXISTS configs (v INTEGER PRIMARY KEY, at INTEGER NOT NULL, note TEXT, json TEXT NOT NULL)`);
     x(`CREATE TABLE IF NOT EXISTS locks (ip TEXT PRIMARY KEY, fails INTEGER NOT NULL, until INTEGER NOT NULL)`);
   }
 
@@ -107,37 +104,47 @@ export class Ops extends DurableObject<Env> {
     return 'ok';
   }
 
-  // ---- Games out (the /admin page) ----
+  // ---- Games out (the /admin page, read-only) ----
 
-  /**
-   * Everything the admin page's Watch views show, for one range and platform: the shared maths in
-   * src/stats-aggregate.js (the same code the Node report and tests use), plus games and players per day.
-   */
-  stats(days: number, plat: string): unknown {
+  /** Games in the range (days back from today, `all` or one platform), flattened, oldest first. */
+  private range(days: number, plat: string): Record<string, unknown>[] {
     if (!PLATS.includes(plat)) plat = 'all';
     const from = day(Date.now() - (Math.max(1, Math.min(3650, days)) - 1) * 86_400_000);
     const rows = this.all(`SELECT id, inst, app, plat, day, json FROM games WHERE day >= ?${plat === 'all' ? '' : ' AND plat = ?'} ORDER BY t`, ...(plat === 'all' ? [from] : [from, plat]));
-    const recs = normalize(rows.map((r) => ({ ...(JSON.parse(String(r.json)) as object), id: r.id, iid: r.inst, app: r.app, plat: r.plat, day: r.day })));
-    const live = this.config();
-    const targetWin = Number(getPath(live?.values ?? {}, 'adaptive.targetWin') ?? TUNING.adaptive.targetWin);
-    const A = aggregate(recs, { targetWin });
-    const byDay = new Map<string, { games: number; players: Set<string> }>();
-    for (const r of recs as { day: string; iid: string }[]) {
-      const d = byDay.get(r.day) ?? byDay.set(r.day, { games: 0, players: new Set() }).get(r.day)!;
-      d.games++; d.players.add(r.iid);
-    }
-    const perDay = [...byDay].map(([d, v]) => ({ day: d, games: v.games, players: v.players.size }));
-    return { A, suggestions: suggestions(A), perDay, from, totalGames: Number(this.one(`SELECT COUNT(*) AS n FROM games`)?.n ?? 0), cap: ALL_DAY };
+    return normalize(rows.map((r) => ({ ...(JSON.parse(String(r.json)) as object), id: r.id, iid: r.inst, app: r.app, plat: r.plat, day: r.day })));
   }
 
-  summary(days: number): unknown {
-    const from = day(Date.now() - (Math.max(1, Math.min(3650, days)) - 1) * 86_400_000);
+  /** Overview, difficulty verdicts, bots and shells for one range and platform. */
+  stats(days: number, plat: string): unknown {
+    const recs = this.range(days, plat) as { day: string; iid: string; mode: string; won?: boolean; ts: string }[];
+    const S = TUNING.stats as { targets: Record<string, number>; tolerance: number; minGames: number };
+    const A = aggregate(recs, { targetWin: TUNING.adaptive.targetWin }) as Record<string, unknown>;
+    const byDay = new Map<string, { games: number; players: Set<string>; wins: number; bot: number }>();
+    for (const r of recs) {
+      const d = byDay.get(r.day) ?? byDay.set(r.day, { games: 0, players: new Set(), wins: 0, bot: 0 }).get(r.day)!;
+      d.games++; d.players.add(r.iid);
+      if (r.mode === 'bot') { d.bot++; if (r.won) d.wins++; }
+    }
+    const perDay = [...byDay].map(([d, v]) => ({ day: d, games: v.games, players: v.players.size, rate: v.bot ? v.wins / v.bot : null }));
+    const recent = recs.slice(-25).reverse().map((r) => ({ ...gameRow(r), tag: String(r.iid).slice(0, 8), iid: r.iid }));
     return {
-      games: Number(this.one(`SELECT COUNT(*) AS n FROM games`)?.n ?? 0),
-      installs: Number(this.one(`SELECT COUNT(*) AS n FROM installs`)?.n ?? 0),
-      perDay: this.all(`SELECT day, n FROM daycount WHERE day >= ? ORDER BY day`, from),
-      cap: ALL_DAY,
+      overview: A.overview, byPlayers: A.byPlayers, firstAdv: A.firstAdv, ratingHist: A.ratingHist, minutes: A.minutes, capsPerGame: A.capsPerGame,
+      verdicts: difficultyVerdicts(recs, S), shells: shellReport(recs), perDay, recent,
+      totalGames: Number(this.one(`SELECT COUNT(*) AS n FROM games`)?.n ?? 0), target: S,
     };
+  }
+
+  /** Every player in the range with games, wins, losses, rating and rank. */
+  players(days: number, plat: string): unknown {
+    return { players: playerTable(this.range(days, plat)) };
+  }
+
+  /** One player's games, newest first (all time). */
+  player(iid: string): unknown {
+    const rows = this.all(`SELECT id, inst, app, plat, day, json FROM games WHERE inst = ? ORDER BY t`, iid);
+    const recs = normalize(rows.map((r) => ({ ...(JSON.parse(String(r.json)) as object), id: r.id, iid: r.inst, app: r.app, plat: r.plat, day: r.day })));
+    if (!recs.length) return null;
+    return { summary: playerTable(recs)[0], games: recs.map(gameRow).reverse(), shells: shellReport(recs) };
   }
 
   /** Raw games, oldest first (the admin page's Export, for `node sim/ops-report.js`). */
@@ -147,33 +154,6 @@ export class Ops extends DurableObject<Env> {
     const rows = this.all(`SELECT id, inst, app, plat, t, json FROM games WHERE day >= ? ORDER BY t, id LIMIT ? OFFSET ?`, from, Math.min(5000, Math.max(1, lim)), Math.max(0, skip))
       .map((r) => ({ ...(JSON.parse(String(r.json)) as object), id: r.id, iid: r.inst, app: r.app, plat: r.plat }));
     return { rows, total };
-  }
-
-  // ---- Live tuning ----
-
-  config(): LiveConfig | null {
-    const r = this.one(`SELECT json FROM configs ORDER BY v DESC LIMIT 1`);
-    return r ? (JSON.parse(String(r.json)) as LiveConfig) : null;
-  }
-
-  history(): { v: number; at: number; note: string | null; keys: string[] }[] {
-    return this.all(`SELECT v, at, note, json FROM configs ORDER BY v DESC LIMIT 50`).map((r) => ({ v: Number(r.v), at: Number(r.at), note: r.note as string | null, keys: Object.keys((JSON.parse(String(r.json)) as LiveConfig).values ?? {}) }));
-  }
-
-  version(v: number): LiveConfig | null {
-    const r = this.one(`SELECT json FROM configs WHERE v = ?`, v);
-    return r ? (JSON.parse(String(r.json)) as LiveConfig) : null;
-  }
-
-  /** Checks and publishes the next version. Nothing is saved while there are problems. */
-  publish(raw: unknown, note: string): { v?: number; problems: string[]; config?: string } {
-    const { values, problems } = checkLive(raw) as { values: Record<string, unknown>; problems: string[] };
-    if (problems.length) return { problems };
-    const v = Number(this.one(`SELECT MAX(v) AS v FROM configs`)?.v ?? 0) + 1;
-    const at = Date.now();
-    const config: LiveConfig = { v, at: new Date(at).toISOString(), note: note.slice(0, 200) || undefined, values };
-    this.sql.exec(`INSERT INTO configs (v, at, note, json) VALUES (?, ?, ?, ?)`, v, at, config.note ?? null, JSON.stringify(config));
-    return { v, problems, config: JSON.stringify(config) };
   }
 
   // ---- Admin lockout ----

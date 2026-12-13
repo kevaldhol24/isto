@@ -38,12 +38,17 @@ export const TUNING = {
     rubberBand: 300,       // pull toward targetWin from the last 10 results
   },
   // Bot pacing in the game UI, milliseconds.
-  // Anonymous game stats and live tuning (D-014, D-015, game/stats.js, server/).
+  // Anonymous game stats sent to the ops Worker (D-014, D-015, D-019, game/stats.js, server/).
   stats: {
     enabled: true,                                          // players can still switch it off in Settings
     endpoint: 'https://ishto-ops.keval-dhol08.workers.dev', // the ishto-ops Cloudflare Worker
-    liveTuning: true,                                       // apply tuning published from the admin page
     appVersion: '1.0.0',                                    // bump with each release
+    // The admin page's difficulty verdict: the player's win rate we aim for at each difficulty,
+    // and how far off it may be before the page calls it too hard or too easy. Used by the Worker
+    // (bundled at deploy), so changing these needs an ops deploy, not a game release.
+    targets: { adaptive: 0.55, easy: 0.75, medium: 0.55, hard: 0.40, expert: 0.30 },
+    tolerance: 0.07,
+    minGames: 30,                                           // fewer games than this = "not enough games yet"
   },
   pacing: {
     think: 650, thinkJitter: 450, afterThrow: 420,

@@ -17,12 +17,12 @@ The Android app is a thin **Capacitor 9** shell around the same web game GitHub 
 
 ## What differs in the app
 - **Offline first.** Everything is bundled, fonts included (`game/fonts/`, self-hosted for the web too).
-- **Live tuning.** The app loads its bundled `tuning.json`, then the live config from the stats Worker (`GET /config`, see `game/stats.js` / `server/`), exactly like the web game. It can't read `tuning.json` from GitHub Pages: Pages sends no CORS header for the app's `https://localhost` origin (found by the emulator smoke test).
+- **Tuning.** The app uses its bundled `tuning.json` only (D-019: nothing is tuned from the stats Worker). It can't read `tuning.json` from GitHub Pages: Pages sends no CORS header for the app's `https://localhost` origin (found by the emulator smoke test).
 - **Back button.** Closes an open sheet, pauses a running game, goes back to home from other screens; on home it sends the app to the background (the game is saved).
 - **Portrait lock** in the manifest (Android 16+ ignores it on tablets and foldables; the game already shows its turn-upright card there).
 - **Edge to edge.** Capacitor's System Bars plugin with `insetsHandling: native`: the WebView honours `viewport-fit=cover` and `env(safe-area-inset-*)`, which `styles.css` already uses.
 - **Haptics** use `navigator.vibrate`, so the manifest has the `VIBRATE` permission.
-- **Permissions:** `INTERNET` (tuning, stats when enabled) and `VIBRATE`. Nothing else.
+- **Permissions:** `INTERNET` (stats when enabled) and `VIBRATE`. Nothing else.
 
 ## Commands
 ```bash

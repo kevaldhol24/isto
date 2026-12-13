@@ -13,6 +13,18 @@ One entry per task or session, **newest at the top**. Append; never rewrite hist
 **Next:** what's left or next up
 ```
 
+## 2026-12-13: Read-only stats dashboard; the ops Worker only receives stats
+**Phase:** launch · **PR:** ops-stats-dashboard
+**What:**
+- Removed live tuning everywhere: the game no longer fetches `/config`, the Worker has no `/config` / publish / check / rollback, `src/live-knobs.js` and `stats.liveTuning` are gone (D-019).
+- Game record v2: each player carries its own shell counts (`players[i].rolls`), saved with the game so a resumed game keeps them.
+- New `/admin` page, read-only: **Overview** (players, games, players' win rate, typical game, games per day with win-rate line, a fair-or-not strip per difficulty, latest games), **Players** (ranked by rating; games, won, lost, win rate, streak, favourite difficulty, cowrie luck, platform, last played; search by the Stats ID shown in the game's Settings; tap for every game with opponents, result, rating change, length, their cowries and luck), **Difficulty** (verdict per difficulty against `TUNING.stats.targets` with a 95% range, by personality and table size, first-player advantage, rating spread), **Cowries** (throws vs the odds with a chi-square check, how often the luckiest thrower won, players' luck in wins vs losses, luck per game). Range and platform filters, JSON export.
+- `src/stats-aggregate.js`: `luck`, `gameRow`, `playerTable`, `difficultyVerdicts`, `shellReport`. Demo records are v2.
+**Why:** Keval: "old session has screwed up the admin portal… I need to monitor player which game they play how many times they win losses. Player ranks. And the cowrie possibility in each game so with data we know is our game engine is too much hard easy or moderate… No need to control anything from there. Just send stats to our ops that's it." Play Store secrets: later.
+**How:** Luck = z-score of a player's total steps against the odds for that many throws (0 average, ±1 noticeable). Verdict = win rate outside target ± tolerance after `minGames`. Tested with `wrangler dev` and 594 demo games from 60 players posted through `/games`; screenshots at 1400 and 390 wide of every view, wrong-key gate; no console errors besides the expected 401. `/config` now 404.
+**Result / feedback:** `npm test` 20/20, `tsc --noEmit` clean. No bot or rule change, so no calibration run.
+**Next:** deploy the Worker (push to `deploy/ops`) after merge. Then: move the game to Cloudflare, and online multiplayer with a Cloudflare relay (Keval's next asks).
+
 ## 2026-12-12: Admin portal rebuilt inside the Cloudflare Worker (TootRapids way)
 **Phase:** launch · **PR:** admin-worker
 **What:**

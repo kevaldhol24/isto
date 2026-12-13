@@ -13,7 +13,7 @@ export function demoRecords({ installs = 400, seed = 7 } = {}) {
   const out = [];
   const t0 = Date.parse('2027-01-01T00:00:00Z');
   for (let i = 0; i < installs; i++) {
-    const iid = 'demo-' + i.toString(36);
+    const iid = Math.floor(rnd() * 0xffffffff).toString(16).padStart(8, '0') + '-demo-' + i.toString(36);
     const truth = 950 + rnd() * 600;
     const nGames = Math.max(1, Math.round(Math.exp(rnd() * 3.6)));
     const prof = newProfile();
@@ -35,16 +35,17 @@ export function demoRecords({ installs = 400, seed = 7 } = {}) {
       recordGame(prof, { botRating: avg, won, players: n });
       const throws = Math.round(45 + rnd() * 60 + (n - 2) * 25);
       const odds = throwOdds(0.4), rolls = { 1: 0, 2: 0, 3: 0, 4: 0, 8: 0 };
-      for (let k = 0; k < throws; k++) { let x = rnd(), acc = 0; for (const th of THROWS) { acc += odds[th]; if (x < acc) { rolls[th]++; break; } } }
+      const by = Array.from({ length: n }, () => ({ 1: 0, 2: 0, 3: 0, 4: 0, 8: 0 }));
+      for (let k = 0; k < throws; k++) { let x = rnd(), acc = 0; for (const th of THROWS) { acc += odds[th]; if (x < acc) { rolls[th]++; by[k % n][th]++; break; } } }
       const winner = won ? 0 : 1 + ((rnd() * (n - 1)) | 0);
       t += (20 + rnd() * 600) * 60e3;
       out.push({
-        id: `${iid}-${g}`, v: 1, iid, ts: new Date(t).toISOString(), app: g < nGames / 2 ? '1.0.0' : '1.0.1', plat,
+        id: `${iid}-${g}`, v: 2, iid, ts: new Date(t).toISOString(), app: g < nGames / 2 ? '1.0.0' : '1.0.1', plat,
         mode: 'bot', diff, n, p: 0.4, kill: true, winner, won, firstPlayer: (rnd() * n) | 0,
         ratingBefore: before, ratingAfter: prof.rating, gamesPlayed: prof.games, provisional: isProvisional(prof),
         throws, secs: Math.round(throws * (5 + rnd() * 4)), timeouts: rnd() < 0.1 ? 1 : 0, rolls, resumed: rnd() < 0.05,
-        players: [{ kind: 'human', throws: Math.round(throws / n), caps: (rnd() * 4) | 0, lost: (rnd() * 4) | 0, home: won ? 4 : (rnd() * 4) | 0 },
-          ...bots.map((b, j) => ({ kind: 'bot', ...b, throws: Math.round(throws / n), caps: (rnd() * 4) | 0, lost: (rnd() * 4) | 0, home: winner === j + 1 ? 4 : (rnd() * 4) | 0 }))],
+        players: [{ kind: 'human', throws: Math.round(throws / n), rolls: by[0], caps: (rnd() * 4) | 0, lost: (rnd() * 4) | 0, home: won ? 4 : (rnd() * 4) | 0 },
+          ...bots.map((b, j) => ({ kind: 'bot', ...b, throws: Math.round(throws / n), rolls: by[j + 1], caps: (rnd() * 4) | 0, lost: (rnd() * 4) | 0, home: winner === j + 1 ? 4 : (rnd() * 4) | 0 }))],
       });
     }
   }

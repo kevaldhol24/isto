@@ -4,9 +4,8 @@ A Cloudflare Worker with one SQLite Durable Object (`Ops`), the same pattern as 
 
 - `POST /games`: anonymous game summaries from the game (`game/stats.js`), `{ id, key, recs: [...] }`. A record already stored (same id) is ignored, so retries are safe. Capped per install and per day.
 - `POST /forget`: deletes one install's games (`{ id, key }`), the game's Settings → "Delete my stats".
-- `GET /config`: the live tuning published from the admin page, cached a minute. The game merges `config.values` over `tuning.json` at start. Only `skill`, `adaptive`, `pacing`, `weights`, `personalities` and `calibration` can be changed live: never the shells or the rules.
-- `GET /admin`: the admin page (`src/admin.html`, one self-contained file with the game's fonts at `/admin/fonts/`), the TootRapids pattern (D-018). Sign in with `ADMIN_KEY`. Watch: overview, bots and ratings, matching, fairness. Change: tuning (forms built from `src/live-knobs.js`), advanced JSON, history with "Go back to this". Changes wait in a dock until Check and Publish.
-- `/admin/api/...`: the page's API, same origin only (no CORS), with the `x-admin-key` header: `ping`, `stats?days=&p=`, `games` (export), `config` (GET/POST), `check`, `rollback`. Five wrong keys lock an address out for 15 minutes, doubling.
+- `GET /admin`: the read-only stats page (`src/admin.html`, one self-contained file with the game's fonts at `/admin/fonts/`). Sign in with `ADMIN_KEY`. Overview, Players (ranks, wins, losses, every game with its cowrie throws), Difficulty (too hard / too easy / about right), Cowries (throws vs the odds, luck). Nothing in the game can be changed from it (D-019).
+- `/admin/api/...`: the page's API, GET only, same origin (no CORS), with the `x-admin-key` header: `ping`, `stats?days=&p=`, `players?days=&p=`, `player?id=`, `games` (export). Five wrong keys lock an address out for 15 minutes, doubling.
 - `/` redirects to `/admin`; `/health` answers `ok`.
 
 ## Deploy (from the cloud, no local tools)

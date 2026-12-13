@@ -12,9 +12,8 @@ export const isNative = !!cap?.isNativePlatform?.();
 /** 'android', 'ios' or 'web'. Handy for stats. */
 export const platform = isNative ? cap.getPlatform() : 'web';
 
-// Live tuning in the app: the bundled tuning.json, then the stats Worker's GET /config
-// (game/stats.js), same as on the web. GitHub Pages can't be fetched cross-origin from
-// the app (no CORS header), so the app never reads tuning.json from Pages.
+// Tuning in the app: the bundled tuning.json only. GitHub Pages can't be fetched
+// cross-origin from the app (no CORS header), and the ops Worker only receives stats (D-019).
 
 const App = isNative && cap.registerPlugin ? cap.registerPlugin('App') : null;
 

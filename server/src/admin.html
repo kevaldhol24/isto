@@ -5,508 +5,365 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <meta name="color-scheme" content="dark">
-<title>Ishto live ops</title>
+<title>Ishto stats</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 48 48%22%3E%3Crect x=%224%22 y=%224%22 width=%2240%22 height=%2240%22 rx=%228%22 fill=%22%238e1b2c%22/%3E%3Cpath d=%22M10 10L38 38M38 10L10 38%22 stroke=%22%23f6c445%22 stroke-width=%223%22/%3E%3Ccircle cx=%2224%22 cy=%2224%22 r=%225%22 fill=%22%23fff1c2%22/%3E%3C/svg%3E">
 <style>
 @font-face { font-family: 'Yatra One'; src: url('/admin/fonts/yatra.woff2') format('woff2'); font-weight: 400; font-display: swap; }
 @font-face { font-family: 'Hind Vadodara'; src: url('/admin/fonts/hind-400.woff2') format('woff2'); font-weight: 400; font-display: swap; }
 @font-face { font-family: 'Hind Vadodara'; src: url('/admin/fonts/hind-600.woff2') format('woff2'); font-weight: 500 600; font-display: swap; }
 @font-face { font-family: 'Hind Vadodara'; src: url('/admin/fonts/hind-700.woff2') format('woff2'); font-weight: 700; font-display: swap; }
-
 /*
- * The game's own world at night: teak floor, madder-red cloth, gold thread. Colours carry meaning only:
- * teal = players and what they did, gold = the model's prediction or a change not published yet,
- * green = fits / OK, coral = needs action.
+ * Read-only stats (D-019). The game's night palette. Colours carry meaning only:
+ * teal = what players did, gold = what the odds or the target say, green = about right, coral = too hard / off, amber = too easy.
  */
 :root {
-  --night: #140805; --teak: #21100a; --card: #2a140c; --line: rgba(246, 196, 69, .12);
-  --cream: #f8ecd8; --mist: #c9b39a; --mist-2: #8f7a66;
-  --gold: #f6c445; --madder: #8e1b2c; --teal: #3fc9c0; --green: #74dc98; --coral: #ff7d6b; --amber: #ffc857;
-  --web: #3fc9c0; --android: #74dc98;
+  --night: #140805; --card: #2a140c; --card2: #321a10; --line: rgba(246, 196, 69, .13);
+  --cream: #f8ecd8; --mist: #c9b39a; --mist2: #8f7a66;
+  --gold: #f6c445; --teal: #3fc9c0; --green: #74dc98; --coral: #ff7d6b; --amber: #ffc857;
   --display: 'Yatra One', Georgia, serif;
   --text: 'Hind Vadodara', system-ui, -apple-system, 'Segoe UI', sans-serif;
   color: var(--cream); font-family: var(--text); font-size: 15px; line-height: 1.45; background: var(--night);
 }
 * { box-sizing: border-box; }
-body { margin: 0; min-height: 100vh; background:
-  radial-gradient(900px 520px at 85% -10%, rgba(142, 27, 44, .28), transparent 60%),
-  radial-gradient(700px 600px at -10% 110%, rgba(246, 196, 69, .06), transparent 60%), var(--night); }
-button, input, select, textarea { font: inherit; color: inherit; }
+body { margin: 0; min-height: 100vh; background: radial-gradient(900px 520px at 85% -10%, rgba(142, 27, 44, .28), transparent 60%), var(--night); }
+button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .num { font-variant-numeric: tabular-nums; }
 h1, h2, h3 { margin: 0; font-weight: 600; }
 h1 { font-family: var(--display); font-weight: 400; }
-@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+a { color: var(--teal); }
 
-/* ---------- gate */
 .gate { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
 .gate .box { width: min(400px, 100%); text-align: center; display: grid; gap: 14px; justify-items: center; }
 .gate h1 { font-size: 34px; color: var(--gold); }
 .gate p { margin: 0; color: var(--mist); }
 .gate form { display: flex; gap: 8px; width: 100%; }
 .inp { flex: 1; background: rgba(255, 255, 255, .06); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; min-width: 0; }
+.btn { background: var(--gold); color: var(--night); border: 0; border-radius: 12px; padding: 10px 16px; font-weight: 700; }
+.ghost { background: none; border: 1px solid var(--line); color: var(--mist); border-radius: 10px; padding: 6px 12px; font-weight: 600; }
+.ghost:hover { color: var(--cream); border-color: var(--mist); }
 .alert { background: rgba(255, 125, 107, .12); border: 1px solid rgba(255, 125, 107, .35); color: #ffc4ba; border-radius: 12px; padding: 10px 14px; text-align: left; }
 
-/* ---------- shell */
-.shell { display: grid; grid-template-columns: 236px 1fr; min-height: 100vh; }
-.rail { position: sticky; top: 0; height: 100vh; padding: 22px 16px; display: flex; flex-direction: column; gap: 22px; border-right: 1px solid var(--line); background: rgba(20, 8, 5, .6); }
-.brand { display: flex; align-items: center; gap: 12px; padding: 0 6px; }
-.brand b { font-family: var(--display); font-weight: 400; font-size: 22px; color: var(--gold); display: block; line-height: 1; }
-.brand small { color: var(--mist); font-size: 13px; }
-.navgroup { display: flex; flex-direction: column; gap: 2px; }
-.navgroup > span { color: var(--mist-2); font-size: 12.5px; padding: 0 10px 6px; font-weight: 700; display: flex; align-items: center; gap: 8px; text-transform: uppercase; letter-spacing: .06em; }
-.pend { color: var(--night); background: var(--gold); border-radius: 999px; padding: 0 7px; font-size: 11.5px; line-height: 18px; letter-spacing: 0; }
-.nav { display: flex; align-items: center; gap: 10px; border: 0; background: none; color: var(--mist); padding: 9px 10px; border-radius: 12px; text-align: left; font-size: 15.5px; font-weight: 600; }
-.nav svg { width: 18px; height: 18px; flex: none; opacity: .8; }
-.nav:hover { color: var(--cream); background: rgba(246, 196, 69, .06); }
-.nav.on { color: var(--night); background: var(--gold); }
-.rail-foot { margin-top: auto; display: flex; flex-direction: column; gap: 8px; padding: 0 6px; color: var(--mist); font-size: 13px; }
-.rail-foot button { background: none; border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; color: var(--mist); text-align: left; }
-.rail-foot button:hover { color: var(--cream); border-color: var(--mist); }
-main { padding: 26px 34px 160px; min-width: 0; }
-.top { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; flex-wrap: wrap; margin-bottom: 22px; }
-.top h1 { font-size: 34px; line-height: 1.1; }
-.top p { margin: 6px 0 0; color: var(--mist); max-width: 64ch; }
-.filters { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
-.seg { display: inline-flex; flex-wrap: wrap; background: rgba(42, 20, 12, .9); border: 1px solid var(--line); border-radius: 22px; padding: 3px; }
-.seg button { border: 0; background: none; color: var(--mist); padding: 6px 13px; border-radius: 999px; font-weight: 700; font-size: 13.5px; display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
-.seg button:hover { color: var(--cream); }
+header.bar { position: sticky; top: 0; z-index: 5; background: rgba(20, 8, 5, .92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+.bar-in { max-width: 1240px; margin: 0 auto; padding: 12px 20px; display: flex; gap: 14px 22px; align-items: center; flex-wrap: wrap; }
+.brand { font-family: var(--display); color: var(--gold); font-size: 24px; line-height: 1; margin-right: 6px; }
+.brand small { font-family: var(--text); color: var(--mist); font-size: 13px; margin-left: 6px; }
+nav.tabs { display: flex; gap: 2px; flex-wrap: wrap; }
+.tab { border: 0; background: none; color: var(--mist); padding: 7px 12px; border-radius: 10px; font-weight: 700; }
+.tab:hover { color: var(--cream); }
+.tab.on { background: var(--gold); color: var(--night); }
+.filters { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.seg { display: inline-flex; background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 3px; }
+.seg button { border: 0; background: none; color: var(--mist); padding: 4px 11px; border-radius: 999px; font-weight: 700; font-size: 13.5px; }
 .seg button.on { background: var(--cream); color: var(--night); }
-.seg i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
-.refresh { border: 1px solid var(--line); background: rgba(42, 20, 12, .9); border-radius: 50%; width: 36px; height: 36px; display: grid; place-items: center; color: var(--mist); }
-.refresh svg { width: 17px; height: 17px; }
-@media (max-width: 860px) {
-  .shell { grid-template-columns: 1fr; }
-  .rail { position: static; height: auto; flex-direction: row; flex-wrap: wrap; gap: 10px; padding: 12px; border-right: 0; border-bottom: 1px solid var(--line); }
-  .navgroup { flex-direction: row; flex-wrap: wrap; } .navgroup > span { display: none; } .rail-foot { margin: 0; flex-direction: row; align-items: center; }
-  main { padding: 18px 14px 180px; }
+
+main { max-width: 1240px; margin: 0 auto; padding: 22px 20px 80px; }
+.title { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+.title h1 { font-size: 30px; line-height: 1.1; }
+.title p { margin: 4px 0 0; color: var(--mist); max-width: 70ch; }
+.grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 14px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; grid-column: span 6; min-width: 0; }
+.card.w12 { grid-column: span 12; } .card.w4 { grid-column: span 4; } .card.w8 { grid-column: span 8; } .card.w3 { grid-column: span 3; }
+.card h2 { font-size: 16px; margin-bottom: 4px; }
+.card .sub { color: var(--mist); font-size: 13.5px; margin: 0 0 12px; }
+@media (max-width: 1000px) { .card, .card.w4, .card.w8 { grid-column: span 12; } .card.w3 { grid-column: span 6; } }
+.kpi b { display: block; font-size: 30px; line-height: 1.1; font-weight: 700; }
+.kpi > span { color: var(--mist); font-size: 13.5px; }
+.kpi em { font-style: normal; color: var(--mist2); font-size: 12.5px; display: block; }
+.scroll { overflow-x: auto; margin: 0 -4px; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th { text-align: left; color: var(--mist2); font-weight: 700; font-size: 12.5px; text-transform: uppercase; letter-spacing: .04em; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td { padding: 8px; border-bottom: 1px solid rgba(246, 196, 69, .06); white-space: nowrap; }
+th.r, td.r { text-align: right; }
+tr.click { cursor: pointer; }
+tr.click:hover td { background: rgba(246, 196, 69, .05); }
+.tag { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; color: var(--teal); }
+.pill { text-transform: none; display: inline-block; border-radius: 999px; padding: 1px 9px; font-size: 12.5px; font-weight: 700; }
+.pill.ok { background: rgba(116, 220, 152, .15); color: var(--green); }
+.pill.hard { background: rgba(255, 125, 107, .15); color: var(--coral); }
+.pill.easy { background: rgba(255, 200, 87, .15); color: var(--amber); }
+.pill.few, .pill.muted { background: rgba(255, 255, 255, .07); color: var(--mist); }
+.won { color: var(--green); font-weight: 700; } .lost { color: var(--coral); font-weight: 700; } .pass { color: var(--mist); }
+.muted { color: var(--mist2); }
+.verdicts { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+.vd { background: var(--card2); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; display: grid; gap: 6px; }
+.vd h3 { font-size: 15px; text-transform: capitalize; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.vd .big { font-size: 26px; font-weight: 700; line-height: 1; }
+.meter { position: relative; height: 10px; border-radius: 6px; background: rgba(255, 255, 255, .07); }
+.meter .ci { position: absolute; top: 3px; height: 4px; border-radius: 2px; background: rgba(63, 201, 192, .35); }
+.meter .v { position: absolute; top: -2px; width: 4px; height: 14px; margin-left: -2px; border-radius: 2px; background: var(--teal); }
+.meter .t { position: absolute; top: -4px; width: 2px; height: 18px; margin-left: -1px; background: var(--gold); }
+.meter .band { position: absolute; top: 0; height: 10px; background: rgba(246, 196, 69, .12); border-radius: 6px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; color: var(--mist); font-size: 13px; margin-top: 10px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.bars { display: grid; gap: 7px; }
+.brow { display: grid; grid-template-columns: 96px 1fr 70px; gap: 10px; align-items: center; font-size: 14px; }
+.brow .track { position: relative; height: 16px; background: rgba(255, 255, 255, .05); border-radius: 5px; }
+.brow .fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--teal); border-radius: 5px; }
+.brow .exp { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--gold); }
+.chart svg { width: 100%; height: auto; display: block; }
+.shells { display: inline-flex; gap: 3px; flex-wrap: wrap; }
+.shells span { background: rgba(255, 255, 255, .06); border-radius: 6px; padding: 0 6px; font-size: 12.5px; }
+.shells b { color: var(--gold); font-weight: 700; margin-right: 3px; }
+.luck { font-weight: 700; }
+.note { color: var(--mist); font-size: 13.5px; margin: 10px 0 0; }
+.empty { color: var(--mist); padding: 30px; text-align: center; }
+.back { margin-bottom: 12px; }
+.search { background: var(--card2); border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; width: 200px; }
+@media (max-width: 640px) {
+  .bar-in { padding: 10px 12px; gap: 10px; } .filters { margin-left: 0; } main { padding: 16px 12px 60px; }
+  .title h1 { font-size: 25px; } .card.w3 { grid-column: span 6; } .kpi b { font-size: 24px; }
+  .hide-s { display: none; }
 }
-
-/* ---------- content */
-.grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 16px; }
-.card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; grid-column: span 6; min-width: 0; overflow-x: auto; }
-.card.w12 { grid-column: span 12; } .card.w4 { grid-column: span 4; } .card.w8 { grid-column: span 8; }
-@media (max-width: 1100px) { .card, .card.w4, .card.w8 { grid-column: span 12; } }
-.card h2 { font-size: 16.5px; margin-bottom: 4px; }
-.card > p.h { margin: 0 0 12px; color: var(--mist); font-size: 13.5px; }
-.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
-.kpi { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; }
-.kpi b { display: block; font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
-.kpi span { color: var(--mist); font-size: 13px; }
-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 14px; }
-th { white-space: nowrap; text-align: left; color: var(--mist); font-weight: 600; font-size: 12.5px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
-td { padding: 8px; border-bottom: 1px solid rgba(255, 255, 255, .04); vertical-align: middle; } td.r, th.r { text-align: right; }
-.bar { position: relative; height: 10px; border-radius: 5px; background: rgba(255, 255, 255, .07); min-width: 110px; }
-.bar i { position: absolute; top: 0; bottom: 0; border-radius: 5px; background: var(--teal); opacity: .35; }
-.bar u { position: absolute; top: -3px; bottom: -3px; width: 3px; margin-left: -1.5px; background: var(--teal); border-radius: 2px; }
-.bar s { position: absolute; top: -5px; bottom: -5px; width: 2px; margin-left: -1px; background: var(--gold); }
-.tag { display: inline-block; white-space: nowrap; padding: 1px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; }
-.tag.ok { background: rgba(116, 220, 152, .14); color: var(--green); } .tag.watch { background: rgba(255, 200, 87, .14); color: var(--amber); } .tag.act { background: rgba(255, 125, 107, .14); color: var(--coral); }
-.sugg { display: grid; gap: 12px; }
-.sugg > div { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 12px; align-items: start; }
-.sugg small { grid-column: 2; color: var(--mist); }
-.hist { display: flex; align-items: flex-end; gap: 4px; height: 130px; padding-top: 6px; }
-.hist div { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; min-width: 0; height: 100%; }
-.hist i { display: block; width: 100%; background: linear-gradient(var(--teal), #1d7d77); border-radius: 4px 4px 0 0; min-height: 1px; flex: none; }
-.hist span { font-size: 10.5px; color: var(--mist); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-.hist em { font-style: normal; font-size: 11px; }
-svg.chart { width: 100%; height: auto; display: block; }
-.legend { display: flex; gap: 16px; font-size: 12.5px; color: var(--mist); margin-top: 6px; } .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
-.note { color: var(--mist); font-size: 13px; margin: 8px 0 0; }
-.loading, .empty { color: var(--mist); padding: 40px 0; text-align: center; }
-.btn { border: 1px solid var(--line); background: rgba(255, 255, 255, .06); border-radius: 10px; padding: 7px 13px; font-weight: 600; font-size: 14px; white-space: nowrap; }
-.btn:hover { border-color: var(--mist); }
-.btn.main { background: var(--gold); color: #2a1406; border-color: var(--gold); }
-.btn.quiet { background: none; }
-.btn:disabled { opacity: .5; cursor: default; }
-
-/* ---------- tuning */
-.group { margin-bottom: 18px; }
-.group h2 { font-size: 16.5px; margin: 0 0 8px; }
-.field { display: grid; grid-template-columns: minmax(180px, 1.1fr) minmax(160px, 1fr) 150px; gap: 6px 16px; align-items: center; padding: 10px 12px; border-radius: 12px; border: 1px solid transparent; position: relative; }
-.field + .field { border-top-color: rgba(255, 255, 255, .04); }
-.field.live::before, .field.draft::before { content: ""; position: absolute; left: -2px; top: 10px; bottom: 10px; width: 4px; border-radius: 2px; background: var(--teal); }
-.field.draft { background: rgba(246, 196, 69, .06); border-color: rgba(246, 196, 69, .25); }
-.field.draft::before { background: var(--gold); }
-.field label b { display: block; font-weight: 600; }
-.field label small { color: var(--mist); font-size: 12.5px; }
-.field .ctl { display: flex; gap: 10px; align-items: center; }
-.field input[type=range] { flex: 1; accent-color: var(--gold); min-width: 80px; }
-.field input[type=number], .field select { width: 96px; background: rgba(255, 255, 255, .06); border: 1px solid var(--line); border-radius: 9px; padding: 6px 8px; }
-.field .was { color: var(--mist-2); font-size: 12.5px; white-space: nowrap; }
-.field .was button { background: none; border: 0; color: var(--gold); padding: 0 0 0 6px; font-size: 12.5px; }
-@media (max-width: 860px) { .field { grid-template-columns: 1fr; } }
-textarea.json { width: 100%; min-height: 220px; font: 12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; background: rgba(0, 0, 0, .35); color: #ffe2a6; border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
-pre.json { white-space: pre-wrap; font: 12.5px/1.5 ui-monospace, monospace; background: rgba(0, 0, 0, .35); color: #ffe2a6; border-radius: 12px; padding: 12px; max-height: 420px; overflow: auto; }
-.hrow { display: grid; grid-template-columns: 70px 150px 1fr auto; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid rgba(255, 255, 255, .05); }
-@media (max-width: 860px) { .hrow { grid-template-columns: 1fr; } }
-
-/* ---------- dock (unpublished changes) */
-.dock { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); width: min(860px, calc(100vw - 24px)); background: #3a1d10; border: 1px solid rgba(246, 196, 69, .45); border-radius: 18px; box-shadow: 0 18px 50px rgba(0, 0, 0, .55); padding: 12px 14px; display: grid; gap: 10px; z-index: 10; }
-.dock .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-.dock .row b { color: var(--gold); }
-.dock ul { margin: 0; padding-left: 18px; color: var(--mist); font-size: 13.5px; max-height: 120px; overflow: auto; }
-.dock .problems { color: #ffc4ba; font-size: 13.5px; }
-.toast { position: fixed; top: 18px; left: 50%; transform: translateX(-50%); background: var(--cream); color: var(--night); border-radius: 12px; padding: 10px 16px; font-weight: 600; z-index: 20; box-shadow: 0 10px 30px rgba(0, 0, 0, .4); }
 </style>
 </head>
 <body>
 <div id="app"></div>
 <script>
 'use strict';
-const $ = (s) => document.querySelector(s);
-const $$ = (s) => [...document.querySelectorAll(s)];
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const pct = (x, d = 1) => (x == null || Number.isNaN(x) ? '–' : (x * 100).toFixed(d) + '%');
-const clone = (o) => JSON.parse(JSON.stringify(o ?? {}));
-const getPath = (o, p) => p.split('.').reduce((a, k) => (a == null ? undefined : a[k]), o);
-function setPath(o, p, v) { const ks = p.split('.'); let x = o; for (const k of ks.slice(0, -1)) x = x[k] = x[k] && typeof x[k] === 'object' ? x[k] : {}; x[ks[ks.length - 1]] = v; }
-function delPath(o, p) {
-  const ks = p.split('.'); const stack = [o]; let x = o;
-  for (const k of ks.slice(0, -1)) { x = x?.[k]; if (!x) return; stack.push(x); }
-  delete x[ks[ks.length - 1]];
-  for (let i = ks.length - 2; i >= 0; i--) if (stack[i + 1] && !Object.keys(stack[i + 1]).length) delete stack[i][ks[i]];
-}
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const pct = (x, d = 0) => (x == null ? '–' : (x * 100).toFixed(d) + '%');
+const int = (x) => (x == null ? '–' : Math.round(x).toLocaleString('en-IN'));
+const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : '');
+const when = (ts) => { if (!ts) return '–'; const d = new Date(ts); return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) + ' ' + d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }); };
+const ago = (ts) => { const m = (Date.now() - Date.parse(ts)) / 60000; if (!(m >= 0)) return when(ts); if (m < 60) return Math.round(m) + ' min ago'; if (m < 1440) return Math.round(m / 60) + ' h ago'; return Math.round(m / 1440) + ' d ago'; };
+const mins = (s) => (s ? Math.max(1, Math.round(s / 60)) + ' min' : '–');
+const VERDICT = { ok: 'About right', hard: 'Too hard', easy: 'Too easy', few: 'Not enough games' };
+const luckTxt = (z) => (z == null ? '<span class="muted">–</span>' : `<span class="luck" style="color:${z > 1 ? 'var(--amber)' : z < -1 ? 'var(--coral)' : 'var(--mist)'}" title="${z.toFixed(2)} standard deviations from average">${z > 1 ? 'lucky' : z < -1 ? 'unlucky' : 'normal'} ${z >= 0 ? '+' : '−'}${Math.abs(z).toFixed(1)}</span>`);
+const shellsTxt = (r) => (r ? `<span class="shells">${[1, 2, 3, 4, 8].map((t) => `<span><b>${t}</b>${r[t] || 0}</span>`).join('')}</span>` : '<span class="muted">–</span>');
+const streakTxt = (s) => (!s ? '–' : `<span class="${s > 0 ? 'won' : 'lost'}">${s > 0 ? 'W' : 'L'}${Math.abs(s)}</span>`);
+const opponentTxt = (g) => g.opponents.map((o) => o.kind === 'human' ? 'friend' : `${cap(o.pers || 'bot')} ${o.skill ?? ''}`).join(', ');
 
-const MARK = (s) => `<svg width="${s}" height="${s}" viewBox="0 0 48 48" aria-hidden="true"><rect x="3" y="3" width="42" height="42" rx="9" fill="#8e1b2c" stroke="#f6c445" stroke-width="1.5" stroke-dasharray="3 2"/><path d="M11 11L37 37M37 11L11 37" stroke="#f6c445" stroke-width="2.6" stroke-linecap="round"/><circle cx="24" cy="24" r="5.5" fill="#fff1c2"/></svg>`;
-const ICONS = {
-  overview: '<path d="M4 13h4v7H4zM10 8h4v12h-4zM16 4h4v16h-4z"/>',
-  bots: '<rect x="5" y="7" width="14" height="11" rx="3"/><path d="M12 3v4M9 12h.01M15 12h.01M9 15h6"/>',
-  matching: '<path d="M4 12h5l2-5 2 10 2-5h5"/>',
-  fairness: '<ellipse cx="12" cy="12" rx="5" ry="8"/><path d="M12 6v12"/>',
-  tuning: '<path d="M6 4v16M12 4v16M18 4v16"/><circle cx="6" cy="9" r="2"/><circle cx="12" cy="15" r="2"/><circle cx="18" cy="8" r="2"/>',
-  advanced: '<path d="M8 6l-5 6 5 6M16 6l5 6-5 6"/>',
-  history: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',
-  refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/>',
-};
-const icon = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[k] || ''}</svg>`;
+const S = { key: sessionStorage.getItem('ishto.admin') || '', view: 'overview', days: 30, plat: 'all', player: null, q: '', error: '', cache: {} };
 
-// ---------------------------------------------------------------------------------------------------------------
-// State and the API
-
-const S = {
-  key: sessionStorage.getItem('ishto.admin') || '',
-  view: location.hash.slice(1) || 'overview',
-  days: Number(localStorage.getItem('ishto.days')) || 30,
-  plat: localStorage.getItem('ishto.plat') || 'all',
-  stats: {}, cfg: null, draft: null, check: null, note: '', error: '',
-};
-const WATCH = [['overview', 'Overview'], ['bots', 'Bots & ratings'], ['matching', 'Matching'], ['fairness', 'Fairness']];
-const CHANGE = [['tuning', 'Tuning'], ['advanced', 'Advanced'], ['history', 'History']];
-const TITLES = {
-  overview: ['Overview', 'Who is playing, how many games they finish, how long games take, and what to tune.'],
-  bots: ['Bots & ratings', 'How often players beat each difficulty and character, against what the ratings predicted.'],
-  matching: ['Matching', 'Whether Just right keeps every player near the win target, and how ratings move.'],
-  fairness: ['Fairness', 'Every throw counted against real cowrie odds, and whether going first helps.'],
-  tuning: ['Tuning', 'Every number the game reads from here. Teal marks a live value that differs from the game’s own; gold marks a change not published yet. Players get a published version at their next game start.'],
-  advanced: ['Advanced', 'The bots’ evaluation weights, personalities and calibration as JSON. Change these only from simulation results (sim/tune.js, sim/calibrate.js).'],
-  history: ['History', 'Every published version. Going back publishes an old one again as a new version.'],
-};
-const isStats = (v) => WATCH.some(([k]) => k === v);
-
-async function api(path, opts = {}) {
+async function api(path) {
   let r;
-  try { r = await fetch('/admin/api/' + path, { ...opts, headers: { 'x-admin-key': S.key, 'content-type': 'application/json' } }); }
-  catch { toast('The ops server could not be reached. Check your connection.'); throw new Error('net'); }
-  const j = await r.json().catch(() => ({}));
-  if (r.status === 401 || r.status === 429 || r.status === 503) {
-    S.error = r.status === 401 ? 'That key isn’t right.' : r.status === 429 ? `Too many wrong keys from this address. Try again after ${new Date(j.until).toLocaleTimeString()}.` : 'The admin page is switched off. Add the ADMIN_KEY repository secret (16 or more characters) and deploy.';
-    S.key = ''; sessionStorage.removeItem('ishto.admin'); drawGate(); throw new Error(String(r.status));
+  try { r = await fetch('/admin/api/' + path, { headers: { 'x-admin-key': S.key } }); }
+  catch { throw new Error('Network error. Check your connection.'); }
+  if (r.status === 401 || r.status === 503 || r.status === 429) {
+    const j = await r.json().catch(() => ({}));
+    S.error = r.status === 401 ? 'Wrong key.' : r.status === 429 ? 'Too many wrong keys. Try again after ' + new Date(j.until).toLocaleTimeString() + '.' : 'The admin key is not set on the Worker yet.';
+    S.key = ''; sessionStorage.removeItem('ishto.admin'); drawGate(); throw new Error(S.error);
   }
-  return { status: r.status, body: j };
+  if (!r.ok) throw new Error('Error ' + r.status);
+  return r.json();
 }
-function toast(t) { $$('.toast').forEach((x) => x.remove()); const d = document.createElement('div'); d.className = 'toast'; d.setAttribute('role', 'status'); d.textContent = t; document.body.append(d); setTimeout(() => d.remove(), 2800); }
-
-const statKey = () => `${S.days}|${S.plat}`;
-async function loadStats(force = false) {
-  const key = statKey();
-  if (S.stats[key] && !force) return draw();
-  delete S.stats[key];
-  draw();
-  try { const { body } = await api(`stats?days=${S.days}&p=${S.plat}`); S.stats[key] = body; } catch { if (!S.key) return; S.stats[key] = { error: 'These numbers couldn’t be loaded. Try Refresh.' }; }
-  if (statKey() === key && isStats(S.view)) draw();
-}
-async function loadConfig() {
-  const { body } = await api('config');
-  S.cfg = body;
-  S.draft = clone(body.config?.values);
-  S.check = null;
-}
-
-// ---------------------------------------------------------------------------------------------------------------
-// Changes: the draft against the published version
-
-const liveValues = () => S.cfg?.config?.values || {};
-/** Value the game uses now for a knob: the published one, or the game's own. */
-const nowValue = (p) => getPath(liveValues(), p) ?? S.cfg.builtIn[p];
-const draftValue = (p) => getPath(S.draft, p) ?? S.cfg.builtIn[p];
-function changes() {
-  if (!S.cfg) return [];
-  const out = [];
-  for (const k of S.cfg.knobs) {
-    const a = getPath(liveValues(), k.path), b = getPath(S.draft, k.path);
-    if (!same(a, b)) out.push(`${k.group} · ${k.label}: ${fmt(k, nowValue(k.path))} → ${fmt(k, draftValue(k.path))}`);
-  }
-  for (const k of S.cfg.advanced) if (!same(liveValues()[k], S.draft[k])) out.push(`Advanced · ${k}${S.draft[k] === undefined ? ' back to built-in' : ' changed'}`);
-  return out;
-}
-function fmt(k, v) {
-  if (k.options) return (k.options.find(([o]) => o === v) || [v, v])[1];
-  if (k.fmt === 'pct') return Math.round(v * 100) + '%';
-  return String(v);
-}
-
-// ---------------------------------------------------------------------------------------------------------------
-// Small drawing helpers
-
-const hist = (rows, h = 130) => { const max = Math.max(1, ...rows.map((r) => r.n)); return `<div class="hist" style="height:${h}px">${rows.map((r) => `<div title="${esc(r.label)}: ${r.n}"><em class="num">${r.n || ''}</em><i style="height:${(r.n / max) * 72}%"></i><span>${esc(r.label)}</span></div>`).join('')}</div>`; };
-const shares = (rows, head) => { const t = rows.reduce((a, r) => a + r.n, 0) || 1; return `<table><tr><th>${head}</th><th class="r">Games</th><th></th></tr>${rows.map((r) => `<tr><td>${esc(cap(r.label))}</td><td class="r num">${r.n}</td><td style="width:45%"><div class="bar"><i style="left:0;width:${(r.n / t) * 100}%;opacity:.8"></i></div></td></tr>`).join('')}</table>`; };
-const rbar = (r, ref) => `<div class="bar"><i style="left:${r.ci[0] * 100}%;width:${(r.ci[1] - r.ci[0]) * 100}%"></i><u style="left:${r.rate * 100}%"></u>${ref != null ? `<s style="left:${ref * 100}%"></s>` : ''}</div>`;
-const fit = (s) => (s == null ? '<span style="color:var(--mist-2)">needs settled players</span>' : Math.abs(s) < 25 ? '<span class="tag ok">fits</span>' : `<span class="tag ${Math.abs(s) >= 80 ? 'act' : 'watch'}">${s > 0 ? 'bot weaker' : 'bot stronger'} ${Math.abs(s)}</span>`);
-function rateTable(rows, ref = 'expected', refName = 'Ratings said') {
-  if (!rows.length) return '<div class="empty">No games in this range yet.</div>';
-  return `<table><tr><th>Group</th><th class="r">Games</th><th class="r">Players won</th><th></th><th class="r">${refName}</th>${ref === 'expected' ? '<th>Fit</th>' : ''}</tr>
-  ${rows.map((r) => `<tr><td style="white-space:nowrap">${esc(cap(r.label))}</td><td class="r num">${r.n}</td><td class="r num">${pct(r.rate)}</td><td>${rbar(r, r[ref])}</td><td class="r num">${pct(r[ref])}</td>${ref === 'expected' ? `<td>${fit(r.shift)}</td>` : ''}</tr>`).join('')}</table>
-  <div class="legend"><span><i style="background:var(--teal)"></i>Players won (shaded: 95% range)</span><span><i style="background:var(--gold)"></i>${refName}</span></div>`;
-}
-const cap = (s) => String(s).charAt(0).toUpperCase() + String(s).slice(1);
-function lineChart(points, keys, colors, labels) {
-  if (!points.length) return '<div class="empty">No games in this range yet.</div>';
-  const W = 760, H = 200, P = 30, max = Math.max(1, ...points.flatMap((p) => keys.map((k) => p[k])));
-  const x = (i) => P + (points.length === 1 ? (W - 2 * P) / 2 : (i / (points.length - 1)) * (W - 2 * P)), y = (v) => H - P - (v / max) * (H - 2 * P);
-  const lines = keys.map((k, j) => `<path d="${points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(p[k]).toFixed(1)}`).join('')}" fill="none" stroke="${colors[j]}" stroke-width="2.4" stroke-linejoin="round"/>${points.map((p, i) => `<circle cx="${x(i)}" cy="${y(p[k])}" r="3" fill="${colors[j]}"><title>${p.day}: ${p[k]} ${labels[j].toLowerCase()}</title></circle>`).join('')}`).join('');
-  const ticks = [0, 0.5, 1].map((f) => `<text x="${P - 6}" y="${y(max * f) + 4}" fill="#8f7a66" font-size="11" text-anchor="end">${Math.round(max * f)}</text><line x1="${P}" x2="${W - P}" y1="${y(max * f)}" y2="${y(max * f)}" stroke="rgba(255,255,255,.06)"/>`).join('');
-  const dl = [0, points.length - 1].filter((v, i, a) => a.indexOf(v) === i).map((i) => `<text x="${x(i)}" y="${H - 8}" fill="#8f7a66" font-size="11" text-anchor="middle">${points[i].day.slice(5)}</text>`).join('');
-  return `<svg class="chart" viewBox="0 0 ${W} ${H}">${ticks}${lines}${dl}</svg><div class="legend">${labels.map((l, j) => `<span><i style="background:${colors[j]}"></i>${l}</span>`).join('')}</div>`;
-}
-function calChart(cal) {
-  if (!cal.length) return '<div class="empty">No rated games in this range yet.</div>';
-  const W = 320, H = 300, P = 34, x = (v) => P + v * (W - 2 * P), y = (v) => H - P - v * (H - 2 * P);
-  const maxN = Math.max(1, ...cal.map((c) => c.n));
-  return `<svg class="chart" viewBox="0 0 ${W} ${H}" style="max-width:380px"><rect x="${P}" y="${P}" width="${W - 2 * P}" height="${H - 2 * P}" fill="rgba(255,255,255,.03)" stroke="rgba(246,196,69,.15)"/>
-    ${[0.25, 0.5, 0.75].map((v) => `<line x1="${x(v)}" y1="${y(0)}" x2="${x(v)}" y2="${y(1)}" stroke="rgba(255,255,255,.05)"/><line x1="${x(0)}" y1="${y(v)}" x2="${x(1)}" y2="${y(v)}" stroke="rgba(255,255,255,.05)"/>`).join('')}
-    <line x1="${x(0)}" y1="${y(0)}" x2="${x(1)}" y2="${y(1)}" stroke="#f6c445" stroke-dasharray="4 4"/>
-    ${cal.map((c) => `<line x1="${x(c.expected)}" y1="${y(c.ci[0])}" x2="${x(c.expected)}" y2="${y(c.ci[1])}" stroke="#3fc9c0" opacity=".5"/><circle cx="${x(c.expected)}" cy="${y(c.rate)}" r="${3 + 6 * Math.sqrt(c.n / maxN)}" fill="#3fc9c0"><title>${c.n} games: ratings said ${pct(c.expected)}, players won ${pct(c.rate)}</title></circle>`).join('')}
-    <text x="${W / 2}" y="${H - 6}" fill="#c9b39a" font-size="11" text-anchor="middle">Ratings said: chance to win</text>
-    <text x="11" y="${H / 2}" fill="#c9b39a" font-size="11" text-anchor="middle" transform="rotate(-90 11 ${H / 2})">Players actually won</text>
-    ${[0, 0.5, 1].map((v) => `<text x="${x(v)}" y="${y(0) + 15}" fill="#8f7a66" font-size="10" text-anchor="middle">${v * 100}%</text><text x="${x(0) - 5}" y="${y(v) + 3}" fill="#8f7a66" font-size="10" text-anchor="end">${v * 100}%</text>`).join('')}</svg>`;
-}
-
-// ---------------------------------------------------------------------------------------------------------------
-// Views
-
-const V = {
-  overview(d) {
-    const A = d.A, O = A.overview;
-    if (!O.games) return `<div class="card w12"><div class="empty">No finished games in this range yet. Games arrive here as players finish them (on the web and in the Android app).</div></div>`;
-    return `<div class="kpis">
-      <div class="kpi"><b>${O.games}</b><span>games finished</span></div>
-      <div class="kpi"><b>${O.installs}</b><span>players (installs)</span></div>
-      <div class="kpi"><b>${pct(A.adaptive.overall.rate)}</b><span>player wins on Just right · target ${pct(A.adaptive.target, 0)}</span></div>
-      <div class="kpi"><b>${Math.max(1, Math.round(O.medianSecs / 60))} min</b><span>typical game · ${Math.round(O.medianThrows)} throws</span></div>
-      <div class="kpi"><b>${A.capsPerGame.toFixed(1)}</b><span>captures per game</span></div>
-      <div class="kpi"><b>${pct(O.resumedShare, 0)}</b><span>games finished after a break</span></div>
-    </div>
-    <div class="grid" style="margin-top:16px">
-      <section class="card w12"><h2>What to tune</h2><p class="h">Read from the numbers. Wait for a few hundred games before acting. “Put in draft” only prepares a change: nothing reaches players until you publish.</p>
-        <div class="sugg">${d.suggestions.map((s, i) => `<div><span class="tag ${s.level}">${s.level === 'ok' ? 'OK' : s.level === 'act' ? 'Act' : 'Watch'}</span><span>${esc(s.text)}</span>${s.change ? `<button class="btn" data-sugg="${i}">Put in draft</button>` : '<span></span>'}${s.why ? `<small>${esc(s.why)}</small>` : ''}</div>`).join('')}</div></section>
-      <section class="card w12"><h2>Games and players per day</h2>${lineChart(d.perDay, ['games', 'players'], ['#3fc9c0', '#f6c445'], ['Games', 'Players'])}</section>
-      <section class="card w4"><h2>Games per player</h2><p class="h">How many games each install has finished.</p>${hist(O.gamesPerInstall)}</section>
-      <section class="card w4"><h2>Game length</h2><p class="h">Minutes per game.</p>${hist(A.minutes)}</section>
-      <section class="card w4"><h2>Where they play</h2><p class="h">Games by platform and by app version.</p>${shares(O.platforms, 'Platform')}<div style="height:12px"></div>${shares(O.versions, 'Version')}</section>
-      <section class="card w12"><h2>Export</h2><p class="h">Every game in this range as JSON, for <code>node sim/ops-report.js games.json</code>.</p><button class="btn" id="export">Download games</button></section>
-    </div>`;
-  },
-  bots(d) {
-    const A = d.A;
-    return `<div class="grid">
-      <section class="card w12"><h2>Player win rate by difficulty</h2><p class="h">“Bot weaker 70” means that bot plays about 70 rating points below its rating against real people (settled players only). Fix with the difficulty levels in Tuning, or re-run sim/calibrate.js.</p>${rateTable(A.byDiff)}</section>
-      <section class="card w8"><h2>Are the ratings right?</h2><p class="h">Games grouped by predicted chance. On the dashed line, predictions match reality. Brier score ${A.brier ? A.brier.toFixed(3) : '–'} (lower is better; 0.25 = coin flip).</p>${calChart(A.calib)}</section>
-      <section class="card w4"><h2>By number of players</h2><p class="h">Gold: a fair share (1 in n).</p>${rateTable(A.byPlayers, 'fair', 'Fair share')}</section>
-      <section class="card w12"><h2>By character (2-player games)</h2><p class="h">Does each personality play as strong as its rating says? Fix in Advanced → calibration.personalities.</p>${rateTable(A.byPersonality)}</section>
-    </div>`;
-  },
-  matching(d) {
-    const A = d.A, ad = A.adaptive;
-    return `<div class="grid">
-      <section class="card w4"><h2>Just right</h2><p class="h">All Just right games in the range.</p>
-        <div class="kpis" style="grid-template-columns:1fr 1fr"><div class="kpi"><b>${pct(ad.overall.rate)}</b><span>players won (target ${pct(ad.target, 0)})</span></div><div class="kpi"><b>${ad.overall.n}</b><span>games</span></div>
-        <div class="kpi"><b>${ad.players}</b><span>regular players (10+ games)</span></div><div class="kpi"><b>${ad.medianWorstRun}</b><span>typical worst losing run</span></div></div></section>
-      <section class="card w8"><h2>Each regular player’s win rate</h2><p class="h">After their first 10 Just right games. Should bunch around the target.</p>${hist(ad.rateBands)}<p class="note">${ad.worstRunOver7} regular players had a losing run longer than 7 games.</p></section>
-      <section class="card"><h2>Ratings now</h2><p class="h">Latest rating of each player.</p>${hist(A.ratingHist.filter((r, i, a) => r.n || (a.slice(0, i).some((x) => x.n) && a.slice(i).some((x) => x.n))))}</section>
-      <section class="card"><h2>Rating by games played</h2><p class="h">Average rating after N games. A steady climb means players learn; a drop means the start is too high.</p>
-        <table><tr><th>Games played</th><th class="r">Games</th><th class="r">Average rating</th></tr>${A.drift.map((r) => `<tr><td>${esc(r.label)}</td><td class="r num">${r.n}</td><td class="r num">${r.mean}</td></tr>`).join('') || '<tr><td colspan="3" class="empty">No rated games yet.</td></tr>'}</table></section>
-    </div>`;
-  },
-  fairness(d) {
-    const A = d.A;
-    return `<div class="grid">
-      <section class="card w8"><h2>Shell odds</h2><p class="h">Every throw players saw, against the real cowrie odds. This proves the shells are never rigged.</p>
-        ${A.shells.map((s) => `<table><tr><th>Throw (p = ${s.p})</th><th class="r">Seen</th><th class="r">Expected</th></tr>${s.rows.map((r) => `<tr><td>${r.t}${r.t === 8 ? ' (all mouth down)' : ''}</td><td class="r num">${pct(r.seen, 2)}</td><td class="r num">${pct(r.expected, 2)}</td></tr>`).join('')}</table>
-        <p class="note">${s.total.toLocaleString()} throws · chi-square p = ${s.pValue < 0.001 ? s.pValue.toExponential(1) : s.pValue.toFixed(3)} ${s.pValue < 0.001 ? '<span class="tag act">mismatch</span>' : '<span class="tag ok">matches</span>'}</p>`).join('') || '<div class="empty">No throws yet.</div>'}</section>
-      <section class="card w4"><h2>Who goes first</h2><p class="h">How often the first player wins. Gold: a fair share.</p>${rateTable(A.firstAdv, 'fair', 'Fair share')}</section>
-      <section class="card w4"><h2>Turn timer</h2><p class="h">Times the timer ran out, per game.</p><div class="kpi"><b>${A.overview.timeoutsPerGame.toFixed(2)}</b><span>per game</span></div></section>
-      <section class="card w8"><h2>Throws per game</h2>${hist(A.lengthBands)}</section>
-    </div>`;
-  },
-  tuning() {
-    const groups = [...new Set(S.cfg.knobs.map((k) => k.group))];
-    return groups.map((g) => `<section class="card w12 group"><h2>${esc(g)}</h2>${S.cfg.knobs.filter((k) => k.group === g).map(field).join('')}</section>`).join('<div style="height:16px"></div>');
-  },
-  advanced() {
-    return S.cfg.advanced.map((k) => {
-      const v = S.draft[k] ?? S.cfg.builtIn[k];
-      const st = S.draft[k] !== undefined ? (same(S.draft[k], liveValues()[k]) ? 'Live (published)' : 'Changed, not published') : liveValues()[k] !== undefined ? 'Going back to built-in (not published)' : 'Built-in';
-      return `<section class="card w12" style="margin-bottom:16px"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap"><h2>${esc(k)}</h2><span class="note" style="margin:0">${st}</span></div>
-        <textarea class="json" data-adv="${k}" spellcheck="false">${esc(JSON.stringify(v, null, 2))}</textarea>
-        <div style="display:flex;gap:8px;margin-top:8px"><button class="btn" data-advset="${k}">Use this</button>${S.draft[k] !== undefined ? `<button class="btn quiet" data-advreset="${k}">Back to built-in</button>` : ''}</div></section>`;
-    }).join('');
-  },
-  history() {
-    const h = S.cfg.history || [];
-    const cur = S.cfg.config?.v ?? 0;
-    return `<section class="card w12">${h.length ? h.map((x) => `<div class="hrow"><b class="num">v${x.v}</b><span class="num" style="color:var(--mist)">${new Date(x.at).toISOString().slice(0, 16).replace('T', ' ')} UTC</span><span>${esc(x.note || '(no note)')}<br><small style="color:var(--mist)">${x.keys.length ? 'Changes ' + esc(x.keys.join(', ')) : 'Built-in values'}</small></span>
-      <span style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;align-items:center"><button class="btn quiet" data-view="${x.v}">View</button>${x.v === cur ? '<span class="tag ok">live</span>' : `<button class="btn" data-back="${x.v}">Go back to this</button>`}</span></div>`).join('')
-      + (cur ? `<div class="hrow"><b>v0</b><span></span><span>The game’s own tuning.json</span><span style="display:flex;justify-content:flex-end"><button class="btn" data-back="0">Go back to this</button></span></div>` : '')
-      : '<div class="empty">Nothing published yet, so every player has the game’s built-in values.</div>'}<div id="viewer" style="margin-top:14px"></div></section>`;
-  },
-};
-
-function field(k) {
-  const live = getPath(liveValues(), k.path), dr = getPath(S.draft, k.path), v = draftValue(k.path), b = S.cfg.builtIn[k.path];
-  const cls = !same(live, dr) ? 'draft' : live !== undefined && !same(live, b) ? 'live' : '';
-  const ctl = k.options
-    ? `<select data-k="${k.path}">${k.options.map(([o, t]) => `<option value="${esc(o)}" ${o === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`
-    : `<input type="range" data-k="${k.path}" min="${k.min}" max="${k.max}" step="${k.step}" value="${v}" aria-label="${esc(k.label)}"><input type="number" data-k="${k.path}" min="${k.min}" max="${k.max}" step="${k.step}" value="${v}" aria-label="${esc(k.label)}">`;
-  return `<div class="field ${cls}"><label><b>${esc(k.label)}</b><small>${esc(k.note)}</small></label><div class="ctl">${ctl}</div>
-    <div class="was">Game’s own: ${esc(fmt(k, b))}${dr !== undefined ? `<button data-reset="${k.path}" title="Use the game’s own value">reset</button>` : ''}</div></div>`;
-}
-
-function dock(list) {
-  if (!list.length && !S.check) return '';
-  return `<div class="dock" role="region" aria-label="Unpublished changes">
-    <div class="row"><b>${list.length} change${list.length === 1 ? '' : 's'} not published</b><span style="flex:1"></span><button class="btn quiet" id="discard">Discard</button><button class="btn" id="check">Check</button><button class="btn main" id="publish" ${list.length ? '' : 'disabled'}>Publish</button></div>
-    <ul>${list.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
-    <div class="row"><input class="inp" id="note" placeholder="Note: what and why (shown in History)" value="${esc(S.note)}"></div>
-    ${S.check ? (S.check.length ? `<div class="problems">${S.check.map(esc).join('<br>')}</div>` : '<div class="note" style="margin:0">Checked: no problems.</div>') : ''}</div>`;
-}
-
-// ---------------------------------------------------------------------------------------------------------------
-// Drawing
 
 function drawGate() {
-  $('#app').innerHTML = `<div class="gate"><div class="box">${MARK(84)}
-    <h1>Ishto live ops</h1><p>Sign in with the admin key.</p>
-    <form id="gate"><input class="inp" type="password" id="key" autocomplete="current-password" aria-label="Admin key" placeholder="Admin key" required><button class="btn main">Sign in</button></form>
-    ${S.error ? `<div class="alert" role="alert">${esc(S.error)}</div>` : ''}</div></div>`;
-  $('#key').focus();
-  $('#gate').onsubmit = async (e) => {
-    e.preventDefault();
-    S.key = $('#key').value.trim(); S.error = '';
-    try { await api('ping'); sessionStorage.setItem('ishto.admin', S.key); await start(); } catch {}
+  $('#app').innerHTML = `<div class="gate"><div class="box"><h1>Ishto stats</h1><p>Sign in with the admin key.</p>
+    ${S.error ? `<div class="alert">${esc(S.error)}</div>` : ''}
+    <form id="gf"><input class="inp" id="gk" type="password" autocomplete="current-password" placeholder="Admin key" aria-label="Admin key" required><button class="btn">Open</button></form></div></div>`;
+  $('#gf').onsubmit = async (e) => {
+    e.preventDefault(); S.key = $('#gk').value.trim(); S.error = '';
+    try { await api('ping'); sessionStorage.setItem('ishto.admin', S.key); shell(); } catch { /* drawn by api() */ }
   };
+  $('#gk').focus();
 }
 
-let drawing = false;
-function draw() {
-  if (drawing) return;
-  if (!S.key) return drawGate();
-  drawing = true;
-  try { drawNow(); } finally { drawing = false; }
-}
-function drawNow() {
-  const list = changes();
-  const navBtn = ([k, t]) => `<button class="nav ${S.view === k ? 'on' : ''}" data-go="${k}" ${S.view === k ? 'aria-current="page"' : ''}>${icon(k)}${t}</button>`;
-  const [title, about] = TITLES[S.view];
-  let body;
-  if (isStats(S.view)) {
-    const d = S.stats[statKey()];
-    body = !d ? '<div class="loading">Fetching the numbers…</div>' : d.error ? `<div class="alert">${esc(d.error)}</div>` : V[S.view](d);
-  } else body = S.cfg ? V[S.view]() : '<div class="loading">Loading the tuning…</div>';
-  const filters = isStats(S.view) ? `<div class="filters">
-    <div class="seg" role="group" aria-label="Range">${[[1, 'Today'], [7, '7 days'], [30, '30 days'], [90, '90 days'], [3650, 'All time']].map(([d, t]) => `<button data-days="${d}" class="${S.days === d ? 'on' : ''}" aria-pressed="${S.days === d}">${t}</button>`).join('')}</div>
-    <div class="seg" role="group" aria-label="Platform">${[['all', 'All', ''], ['web', 'Web', 'web'], ['android', 'Android', 'android']].map(([k, t, c]) => `<button data-plat="${k}" class="${S.plat === k ? 'on' : ''}" aria-pressed="${S.plat === k}">${c ? `<i style="background:var(--${c})"></i>` : ''}${t}</button>`).join('')}</div>
-    <button class="refresh" id="refresh" aria-label="Refresh" title="Refresh">${icon('refresh')}</button></div>` : '';
-  $('#app').innerHTML = `<div class="shell">
-    <aside class="rail"><div class="brand">${MARK(40)}<div><b>Ishto</b><small>Live ops</small></div></div>
-      <nav class="navgroup" aria-label="Watch"><span>Watch</span>${WATCH.map(navBtn).join('')}</nav>
-      <nav class="navgroup" aria-label="Change"><span>Change${list.length ? `<span class="pend" title="Unpublished changes">${list.length}</span>` : ''}</span>${CHANGE.map(navBtn).join('')}</nav>
-      <div class="rail-foot"><span>${S.cfg ? `Version ${S.cfg.config?.v ?? 0} is live` : ''}</span><button id="out">Sign out</button></div></aside>
-    <main><div class="top"><div><h1>${title}</h1><p>${about}</p></div>${filters}</div>${body}</main></div>${S.cfg ? dock(list) : ''}`;
-  bind();
-}
-
-function bind() {
-  $$('[data-go]').forEach((b) => (b.onclick = () => go(b.dataset.go)));
-  $$('[data-days]').forEach((b) => (b.onclick = () => { S.days = Number(b.dataset.days); localStorage.setItem('ishto.days', S.days); loadStats(); }));
-  $$('[data-plat]').forEach((b) => (b.onclick = () => { S.plat = b.dataset.plat; localStorage.setItem('ishto.plat', S.plat); loadStats(); }));
-  if ($('#refresh')) $('#refresh').onclick = () => loadStats(true);
+const TABS = [['overview', 'Overview'], ['players', 'Players'], ['difficulty', 'Difficulty'], ['shells', 'Cowries']];
+function shell() {
+  $('#app').innerHTML = `<header class="bar"><div class="bar-in">
+    <div class="brand">Ishto<small>stats</small></div>
+    <nav class="tabs">${TABS.map(([k, l]) => `<button class="tab" data-v="${k}">${l}</button>`).join('')}</nav>
+    <div class="filters">
+      <div class="seg" id="days">${[[1, 'Today'], [7, '7 d'], [30, '30 d'], [90, '90 d'], [3650, 'All']].map(([d, l]) => `<button data-d="${d}">${l}</button>`).join('')}</div>
+      <div class="seg" id="plat">${[['all', 'All'], ['web', 'Web'], ['android', 'Android']].map(([p, l]) => `<button data-p="${p}">${l}</button>`).join('')}</div>
+      <button class="ghost" id="exp" title="Download every game as JSON (for node sim/ops-report.js)">Export</button>
+      <button class="ghost" id="out">Sign out</button>
+    </div></div></header><main id="main"></main>`;
+  for (const b of document.querySelectorAll('.tab')) b.onclick = () => { S.view = b.dataset.v; S.player = null; draw(); };
+  for (const b of document.querySelectorAll('#days button')) b.onclick = () => { S.days = +b.dataset.d; S.cache = {}; draw(); };
+  for (const b of document.querySelectorAll('#plat button')) b.onclick = () => { S.plat = b.dataset.p; S.cache = {}; draw(); };
   $('#out').onclick = () => { S.key = ''; sessionStorage.removeItem('ishto.admin'); S.error = ''; drawGate(); };
-  // Tuning fields: range and number stay in step; the draft changes on release/commit.
-  $$('[data-k]').forEach((el) => {
-    const k = S.cfg.knobs.find((x) => x.path === el.dataset.k);
-    const put = () => {
-      let v = k.options ? el.value : Number(el.value);
-      if (!k.options) { if (!Number.isFinite(v)) return; v = Math.min(k.max, Math.max(k.min, v)); }
-      if (same(v, S.cfg.builtIn[k.path]) && getPath(liveValues(), k.path) === undefined) delPath(S.draft, k.path); else setPath(S.draft, k.path, v);
-      S.check = null; setTimeout(draw);
-    };
-    el.addEventListener('input', () => { if (el.type === 'range') $$(`input[type=number][data-k="${k.path}"]`).forEach((n) => (n.value = el.value)); });
-    el.addEventListener('change', put);
-  });
-  $$('[data-reset]').forEach((b) => (b.onclick = () => { delPath(S.draft, b.dataset.reset); S.check = null; draw(); }));
-  $$('[data-advset]').forEach((b) => (b.onclick = () => {
-    const k = b.dataset.advset;
-    try { S.draft[k] = JSON.parse($(`[data-adv="${k}"]`).value); S.check = null; draw(); toast(`${k} is in the draft. Check, then publish.`); }
-    catch (e) { toast('That isn’t valid JSON: ' + e.message); }
-  }));
-  $$('[data-advreset]').forEach((b) => (b.onclick = () => { delete S.draft[b.dataset.advreset]; S.check = null; draw(); }));
-  $$('[data-sugg]').forEach((b) => (b.onclick = () => {
-    const s = S.stats[statKey()].suggestions[+b.dataset.sugg];
-    const walk = (o, pre = '') => { for (const [k, v] of Object.entries(o)) if (v && typeof v === 'object' && !Array.isArray(v)) walk(v, pre + k + '.'); else setPath(S.draft, pre + k, v); };
-    walk(s.change); S.check = null; draw(); toast('Added to the draft. Look it over in Tuning, then publish.');
-  }));
-  $$('[data-view]').forEach((b) => (b.onclick = async () => { const { body } = await api('config?v=' + b.dataset.view); $('#viewer').innerHTML = `<h2 style="font-size:16px;margin-bottom:8px">Version ${b.dataset.view}</h2><pre class="json">${esc(JSON.stringify(body.config, null, 2))}</pre>`; }));
-  $$('[data-back]').forEach((b) => (b.onclick = async () => {
-    if (!confirm(`Publish version ${b.dataset.back} again as a new version? Every player gets it at their next game.`)) return;
-    await api('rollback', { method: 'POST', body: JSON.stringify({ v: Number(b.dataset.back) }) });
-    await loadConfig(); draw(); toast('Published.');
-  }));
-  if ($('#export')) $('#export').onclick = async () => {
-    const rows = [];
-    for (let skip = 0; ; skip += 5000) { const { body } = await api(`games?days=${S.days}&skip=${skip}&lim=5000`); rows.push(...body.rows); if (body.rows.length < 5000) break; }
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(rows)], { type: 'application/json' })); a.download = `ishto-games-${new Date().toISOString().slice(0, 10)}.json`; a.click();
-  };
-  // Dock
-  if ($('#note')) $('#note').oninput = (e) => (S.note = e.target.value);
-  if ($('#discard')) $('#discard').onclick = () => { S.draft = clone(liveValues()); S.check = null; S.note = ''; draw(); };
-  if ($('#check')) $('#check').onclick = async () => { const { body } = await api('check', { method: 'POST', body: JSON.stringify({ values: S.draft }) }); S.check = body.problems; draw(); };
-  if ($('#publish')) $('#publish').onclick = async () => {
-    if (!confirm('Publish these changes to every player? They get them at their next game start.')) return;
-    const { status, body } = await api('config', { method: 'POST', body: JSON.stringify({ values: S.draft, note: S.note }) });
-    if (status !== 200) { S.check = body.problems || ['Not published.']; return draw(); }
-    S.note = ''; await loadConfig(); draw(); toast(`Version ${body.v} is live.`);
-  };
+  $('#exp').onclick = exportAll;
+  draw();
 }
 
-function go(view) {
-  if (S.view === view || !TITLES[view]) return;
-  S.view = view;
-  history.replaceState(null, '', '#' + view);
-  window.scrollTo(0, 0);
-  if (isStats(view)) loadStats(); else draw();
+async function load(name, path) {
+  const k = name + '|' + path;
+  if (!S.cache[k]) S.cache[k] = await api(path);
+  return S.cache[k];
 }
-async function start() {
-  draw();
-  try { await loadConfig(); } catch { return; }
-  if (isStats(S.view)) loadStats(); else draw();
+
+async function draw() {
+  for (const b of document.querySelectorAll('.tab')) b.classList.toggle('on', b.dataset.v === S.view);
+  for (const b of document.querySelectorAll('#days button')) b.classList.toggle('on', +b.dataset.d === S.days);
+  for (const b of document.querySelectorAll('#plat button')) b.classList.toggle('on', b.dataset.p === S.plat);
+  const m = $('#main');
+  if (!m.innerHTML) m.innerHTML = '<div class="empty">Loading…</div>';
+  try {
+    const q = `days=${S.days}&p=${S.plat}`;
+    if (S.player) m.innerHTML = playerView(await load('player', 'player?id=' + encodeURIComponent(S.player)));
+    else if (S.view === 'players') m.innerHTML = playersView(await load('players', 'players?' + q));
+    else {
+      const st = await load('stats', 'stats?' + q);
+      m.innerHTML = S.view === 'difficulty' ? difficultyView(st) : S.view === 'shells' ? shellsView(st) : overviewView(st);
+    }
+  } catch (e) { if (S.key) m.innerHTML = `<div class="alert">${esc(e.message)}</div>`; return; }
+  for (const el of m.querySelectorAll('[data-iid]')) el.onclick = () => { S.player = el.dataset.iid; draw(); scrollTo(0, 0); };
+  for (const el of m.querySelectorAll('[data-go]')) el.onclick = (e) => { e.preventDefault(); S.view = el.dataset.go; draw(); };
+  const back = $('#back'); if (back) back.onclick = () => { S.player = null; draw(); };
+  const se = $('#search'); if (se) { se.value = S.q; se.oninput = () => { S.q = se.value.trim().toLowerCase(); for (const tr of m.querySelectorAll('tbody tr')) tr.hidden = !!S.q && !tr.dataset.tag.includes(S.q); }; se.oninput(); }
 }
-window.addEventListener('hashchange', () => go(location.hash.slice(1)));
-window.addEventListener('beforeunload', (e) => { if (S.key && S.cfg && changes().length) e.preventDefault(); });
-if (!TITLES[S.view]) S.view = 'overview';
-if (S.key) start(); else drawGate();
+
+const rangeTxt = () => (S.days === 1 ? 'today' : S.days >= 3650 ? 'all time' : `last ${S.days} days`) + (S.plat === 'all' ? '' : ', ' + cap(S.plat));
+
+/* ---------------- overview */
+function overviewView(st) {
+  const o = st.overview, bot = o.botGames;
+  const wins = st.verdicts.reduce((a, v) => a + v.wins, 0), botN = st.verdicts.reduce((a, v) => a + v.n, 0);
+  if (!o.games) return title('Overview', `No games ${rangeTxt()}. ${st.totalGames ? `${int(st.totalGames)} games stored in total: try a longer range.` : 'Games appear here as soon as players finish one.'}`);
+  return title('Overview', `Everything players did, ${rangeTxt()}.`) + `<div class="grid">
+    ${kpi('Players', int(o.installs), 'who finished a game')}
+    ${kpi('Games', int(o.games), `${int(bot)} vs computer · ${int(o.passGames)} pass and play`)}
+    ${kpi('Players win', pct(botN ? wins / botN : null), 'of games vs the computer')}
+    ${kpi('Typical game', mins(o.medianSecs), `${int(o.medianThrows)} throws`)}
+    <div class="card w8"><h2>Games per day</h2><p class="sub">Bars: games. Line: players' win rate against the computer.</p><div class="chart">${dayChart(st.perDay)}</div></div>
+    <div class="card w4"><h2>Is the computer fair?</h2><p class="sub">Players' win rate at each difficulty vs what we aim for.</p>
+      <table><tbody>${st.verdicts.map((v) => `<tr><td>${cap(v.diff)}</td><td class="r num">${pct(v.rate)} <span class="muted">/ ${pct(v.target)}</span></td><td class="r"><span class="pill ${v.verdict}">${VERDICT[v.verdict]}</span></td></tr>`).join('')}</tbody></table>
+      <p class="note"><a href="#" data-go="difficulty">Details by difficulty and bot →</a></p></div>
+    <div class="card w12"><h2>Latest games</h2><p class="sub">Tap a row to see that player.</p>${gamesTable(st.recent, true)}</div>
+  </div>`;
+}
+function kpi(label, val, hint) { return `<div class="card w3 kpi"><span>${label}</span><b class="num">${val}</b><em>${hint}</em></div>`; }
+function title(h, p) { return `<div class="title"><div><h1>${h}</h1>${p ? `<p>${p}</p>` : ''}</div></div>`; }
+
+function dayChart(days) {
+  if (!days.length) return '<div class="empty">No games.</div>';
+  const W = 760, H = 200, pad = 24, n = days.length, bw = (W - pad * 2) / n, max = Math.max(...days.map((d) => d.games), 1);
+  const bars = days.map((d, i) => { const h = (d.games / max) * (H - 44); return `<rect x="${pad + i * bw + bw * 0.12}" y="${H - 20 - h}" width="${Math.max(1, bw * 0.76)}" height="${h}" rx="2" fill="#3fc9c0" opacity=".75"><title>${d.day}: ${d.games} games, ${d.players} players${d.rate != null ? ', players won ' + pct(d.rate) : ''}</title></rect>`; }).join('');
+  const pts = days.map((d, i) => (d.rate == null ? null : [pad + i * bw + bw / 2, H - 20 - d.rate * (H - 44)])).filter(Boolean);
+  const line = pts.length > 1 ? `<polyline points="${pts.map((p) => p.join(',')).join(' ')}" fill="none" stroke="#f6c445" stroke-width="2"/>` : '';
+  const lab = [0, n - 1].filter((x, i, a) => a.indexOf(x) === i).map((i) => `<text x="${pad + i * bw + bw / 2}" y="${H - 4}" fill="#8f7a66" font-size="11" text-anchor="${i ? 'end' : 'start'}">${days[i].day.slice(5)}</text>`).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Games per day"><text x="${pad}" y="12" fill="#8f7a66" font-size="11">${max} games</text>${bars}${line}${lab}</svg>
+    <div class="legend"><span><i style="background:#3fc9c0"></i>Games</span><span><i style="background:#f6c445"></i>Players' win rate (top = 100%)</span></div>`;
+}
+
+function gamesTable(games, withPlayer) {
+  if (!games.length) return '<div class="empty">No games.</div>';
+  return `<div class="scroll"><table><thead><tr><th>When</th>${withPlayer ? '<th>Player</th>' : ''}<th>Game</th><th>Against</th><th>Result</th><th class="r">Rating</th><th class="r hide-s">Length</th><th class="hide-s">Their cowries (1 2 3 4 8)</th><th>Their luck</th><th class="hide-s r">Captures</th></tr></thead><tbody>
+    ${games.map((g) => `<tr${withPlayer ? ` class="click" data-iid="${esc(g.iid)}"` : ''}>
+      <td>${when(g.ts)}</td>${withPlayer ? `<td><span class="tag">${esc(g.tag)}</span></td>` : ''}
+      <td>${g.mode === 'bot' ? cap(g.diff) : 'Pass and play'} <span class="muted">· ${g.n}p</span></td>
+      <td>${esc(opponentTxt(g))}</td>
+      <td class="${g.result}">${g.result === 'pass' ? '–' : cap(g.result)}</td>
+      <td class="r num">${g.ratingAfter != null ? `${g.ratingAfter} <span class="${g.ratingAfter >= g.ratingBefore ? 'won' : 'lost'}" style="font-weight:600">${g.ratingAfter >= g.ratingBefore ? '+' : '−'}${Math.abs(g.ratingAfter - g.ratingBefore)}</span>` : '–'}</td>
+      <td class="r num hide-s">${mins(g.secs)} <span class="muted">· ${g.throws}</span></td>
+      <td class="hide-s">${shellsTxt(g.rolls)}</td><td>${luckTxt(g.luck)}</td>
+      <td class="r num hide-s">${g.caps}<span class="muted"> / lost ${g.lost}</span></td></tr>`).join('')}</tbody></table></div>`;
+}
+
+/* ---------------- players */
+function playersView({ players }) {
+  if (!players.length) return title('Players', `No players ${rangeTxt()}.`);
+  return title('Players', `Ranked by rating, ${rangeTxt()}. The player ID is the "Stats ID" in the game's Settings. Tap a player for every game they played.`)
+    + `<div class="card w12" style="margin-bottom:14px"><input class="search" id="search" placeholder="Find a Stats ID" aria-label="Find a Stats ID"> <span class="muted" style="margin-left:8px">${players.length} players</span></div>
+    <div class="card w12"><div class="scroll"><table><thead><tr><th class="r">Rank</th><th>Player</th><th class="r">Rating</th><th class="r">Games</th><th class="r">Won</th><th class="r">Lost</th><th class="r">Win rate</th><th>Streak</th><th>Plays most</th><th>Luck</th><th class="hide-s">Platform</th><th>Last played</th></tr></thead><tbody>
+    ${players.map((p) => `<tr class="click" data-iid="${esc(p.iid)}" data-tag="${esc(p.tag.toLowerCase())}">
+      <td class="r num">${p.rank ?? '–'}</td><td><span class="tag">${esc(p.tag)}</span></td>
+      <td class="r num">${p.rating ?? '–'}${p.provisional && p.rating != null ? ' <span class="pill muted" title="Fewer than the games needed to settle a rating">new</span>' : ''}</td>
+      <td class="r num">${p.games}${p.passGames ? ` <span class="muted" title="pass and play">+${p.passGames}</span>` : ''}</td>
+      <td class="r num won">${p.wins}</td><td class="r num lost">${p.losses}</td><td class="r num">${pct(p.rate)}</td>
+      <td>${streakTxt(p.streak)}</td><td>${cap(p.favDiff) || '–'}</td><td>${luckTxt(p.luck)}</td>
+      <td class="hide-s">${cap(p.plat)}</td><td>${ago(p.last)}</td></tr>`).join('')}
+    </tbody></table></div><p class="note">Win rate counts games against the computer only. Luck: how good their cowrie throws were on average (0 = average, ±1 = noticeably lucky or unlucky).</p></div>`;
+}
+
+function playerView(d) {
+  if (!d) return `<button class="ghost back" id="back">← Back</button><div class="empty">No games from this player.</div>`;
+  const p = d.summary, rated = d.games.filter((g) => g.ratingAfter != null).reverse();
+  const sh = d.shells.byP[0];
+  return `<button class="ghost back" id="back">← Back</button>` + title(`Player <span class="tag" style="font-size:.8em">${esc(p.tag)}</span>`, `${cap(p.plat)} · app ${esc(p.app)} · first played ${when(p.first)} · last ${ago(p.last)} · all time`) + `<div class="grid">
+    ${kpi('Rating', p.rating ?? '–', p.peak ? `best ${p.peak}${p.provisional ? ' · still settling' : ''}` : 'no rated games')}
+    ${kpi('Won / lost', `<span class="won">${p.wins}</span> / <span class="lost">${p.losses}</span>`, `${pct(p.rate)} vs the computer`)}
+    ${kpi('Games', p.games, `${p.passGames} pass and play · ${p.minutes} min played`)}
+    ${kpi('Cowrie luck', p.luck == null ? '–' : (p.luck >= 0 ? '+' : '−') + Math.abs(p.luck).toFixed(1), 'average over their games')}
+    <div class="card w8"><h2>Rating over time</h2><p class="sub">After each game against the computer.</p><div class="chart">${ratingChart(rated)}</div></div>
+    <div class="card w4"><h2>Their cowrie throws</h2><p class="sub">All their games together, seen vs the odds.</p>${sh ? shellBars(sh) : '<div class="empty">No throws recorded.</div>'}</div>
+    <div class="card w12"><h2>Every game</h2><p class="sub">Newest first. Luck compares their throws in that game with the odds.</p>${gamesTable(d.games, false)}</div></div>`;
+}
+
+function ratingChart(rows) {
+  if (rows.length < 2) return '<div class="empty">Needs two rated games.</div>';
+  const W = 760, H = 190, pad = 34, v = rows.map((g) => g.ratingAfter), lo = Math.min(...v) - 20, hi = Math.max(...v) + 20;
+  const x = (i) => pad + (i / (rows.length - 1)) * (W - pad - 10), y = (r) => 10 + (1 - (r - lo) / (hi - lo)) * (H - 34);
+  const pts = rows.map((g, i) => `${x(i)},${y(g.ratingAfter)}`).join(' ');
+  const dots = rows.map((g, i) => `<circle cx="${x(i)}" cy="${y(g.ratingAfter)}" r="3" fill="${g.result === 'won' ? '#74dc98' : '#ff7d6b'}"><title>${when(g.ts)}: ${cap(g.result)}, ${g.ratingAfter}</title></circle>`).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Rating over time"><text x="0" y="${y(hi - 20) + 4}" fill="#8f7a66" font-size="11">${Math.round(hi - 20)}</text><text x="0" y="${y(lo + 20) + 4}" fill="#8f7a66" font-size="11">${Math.round(lo + 20)}</text>
+    <polyline points="${pts}" fill="none" stroke="#3fc9c0" stroke-width="2"/>${dots}</svg>
+    <div class="legend"><span><i style="background:#74dc98"></i>Won</span><span><i style="background:#ff7d6b"></i>Lost</span></div>`;
+}
+
+/* ---------------- difficulty */
+function difficultyView(st) {
+  const t = st.target;
+  return title('Difficulty', `Is each difficulty too hard, too easy or about right? We compare how often players win with what we aim for (±${Math.round(t.tolerance * 100)} points). ${rangeTxt()}.`) + `
+    <div class="card w12" style="margin-bottom:14px"><div class="verdicts">${st.verdicts.map((v) => verdictCard(v, t.tolerance)).join('')}</div>
+    <div class="legend"><span><i style="background:var(--teal)"></i>Players' win rate</span><span><i style="background:rgba(63,201,192,.35)"></i>95% range (narrows with more games)</span><span><i style="background:var(--gold)"></i>Target</span><span><i style="background:rgba(246,196,69,.25)"></i>About right</span></div>
+    <p class="note">Each verdict needs ${t.minGames}+ games. Targets live in <code>src/tuning.js</code> (stats.targets).</p></div>
+    <div class="grid">
+    <div class="card"><h2>Against each bot personality</h2><p class="sub">Players' win rate when that personality was at the table.</p><div class="scroll"><table><thead><tr><th>Difficulty</th><th class="r">Balanced</th><th class="r">Camper</th><th class="r">Runner</th><th class="r">Hunter</th></tr></thead><tbody>
+      ${st.verdicts.filter((v) => v.n).map((v) => `<tr><td>${cap(v.diff)}</td>${['balanced', 'camper', 'runner', 'hunter'].map((p) => { const r = v.pers.find((x) => x.pers === p); return `<td class="r num">${r ? `${pct(r.rate)} <span class="muted">(${r.n})</span>` : '–'}</td>`; }).join('')}</tr>`).join('') || '<tr><td colspan="5" class="muted">No games.</td></tr>'}</tbody></table></div></div>
+    <div class="card"><h2>By table size</h2><p class="sub">Players' win rate vs a fair share (1 in n).</p><div class="scroll"><table><thead><tr><th>Table</th><th class="r">Games</th><th class="r">Players win</th><th class="r">Fair share</th></tr></thead><tbody>
+      ${st.byPlayers.map((b) => `<tr><td>${b.label}</td><td class="r num">${b.n}</td><td class="r num">${pct(b.rate)}</td><td class="r num muted">${pct(b.fair)}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">No games.</td></tr>'}</tbody></table></div>
+      <h2 style="margin-top:16px">Who throws first</h2><p class="sub">How often the first player wins vs a fair share.</p><table><tbody>${st.firstAdv.map((b) => `<tr><td>${b.label}</td><td class="r num">${pct(b.rate)} <span class="muted">/ ${pct(b.fair)} · ${b.n}</span></td></tr>`).join('') || '<tr><td class="muted">No games.</td></tr>'}</tbody></table></div>
+    <div class="card w12"><h2>Player ratings</h2><p class="sub">Latest rating of each player.</p><div class="chart">${histo(st.ratingHist)}</div></div></div>`;
+}
+function verdictCard(v, tol) {
+  const L = (x) => Math.max(0, Math.min(100, x * 100)) + '%';
+  return `<div class="vd"><h3>${cap(v.diff)} <span class="pill ${v.verdict}">${VERDICT[v.verdict]}</span></h3>
+    <div><span class="big num">${pct(v.rate)}</span> <span class="muted">players win · aim ${pct(v.target)}</span></div>
+    <div class="meter" role="img" aria-label="Win rate ${pct(v.rate)}, target ${pct(v.target)}">
+      <div class="band" style="left:${L(v.target - tol)};width:${L(2 * tol)}"></div>
+      ${v.n ? `<div class="ci" style="left:${L(v.ci[0])};width:calc(${L(v.ci[1])} - ${L(v.ci[0])})"></div><div class="v" style="left:${L(v.rate)}"></div>` : ''}
+      <div class="t" style="left:${L(v.target)}"></div></div>
+    <div class="muted num" style="font-size:13px">${int(v.n)} games · ${int(v.players)} players${v.secs ? ' · ' + mins(v.secs) : ''}</div></div>`;
+}
+function histo(rows) {
+  const max = Math.max(1, ...rows.map((r) => r.n));
+  if (!rows.some((r) => r.n)) return '<div class="empty">No ratings yet.</div>';
+  const W = 760, H = 150, bw = (W - 20) / rows.length;
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Rating spread">${rows.map((r, i) => { const h = (r.n / max) * (H - 36); return `<rect x="${10 + i * bw + 2}" y="${H - 18 - h}" width="${bw - 4}" height="${h}" rx="2" fill="#3fc9c0" opacity=".75"><title>${r.label}–${+r.label + 49}: ${r.n} players</title></rect>${i % 2 ? '' : `<text x="${10 + i * bw + bw / 2}" y="${H - 4}" fill="#8f7a66" font-size="11" text-anchor="middle">${r.label}</text>`}`; }).join('')}</svg>`;
+}
+
+/* ---------------- cowries */
+function shellBars(s) {
+  return `<div class="bars">${s.rows.map((r) => `<div class="brow"><span>Throw <b>${r.t}</b></span><div class="track"><div class="fill" style="width:${(r.seen / 0.4) * 100}%"></div><div class="exp" style="left:${(r.expected / 0.4) * 100}%"></div></div><span class="num r">${pct(r.seen, 1)}</span></div>`).join('')}</div>
+    <div class="legend"><span><i style="background:var(--teal)"></i>Seen</span><span><i style="background:var(--gold)"></i>The odds (p = ${s.p})</span></div>`;
+}
+function shellsView(st) {
+  const sh = st.shells;
+  if (!sh.byP.length) return title('Cowries', `No throws ${rangeTxt()}.`);
+  return title('Cowries', `Do the shells land like real cowries, and how much does luck decide games? ${rangeTxt()}.`) + `<div class="grid">
+    ${sh.byP.map((s) => `<div class="card"><h2>Throws at p = ${s.p} <span class="pill ${s.fair ? 'ok' : 'hard'}">${s.fair ? 'Match the odds' : 'Off the odds'}</span></h2>
+      <p class="sub">${int(s.total)} throws in ${int(s.games)} games. ${s.fair ? 'Nothing unusual: the shells are not rigged.' : 'Too far from the odds to be chance: check the random number code.'}</p>
+      ${shellBars(s)}
+      <table style="margin-top:12px"><thead><tr><th>Throw</th><th class="r">Times</th><th class="r">Seen</th><th class="r">Odds</th></tr></thead><tbody>${s.rows.map((r) => `<tr><td>${r.t}</td><td class="r num">${int(r.n)}</td><td class="r num">${pct(r.seen, 1)}</td><td class="r num muted">${pct(r.expected, 1)}</td></tr>`).join('')}</tbody></table>
+      <p class="note">Check: chi-square ${s.chi.toFixed(1)}, p-value ${s.pValue < 0.001 ? s.pValue.toExponential(1) : s.pValue.toFixed(3)} (below 0.001 would be suspicious).</p></div>`).join('')}
+    <div class="card"><h2>Does luck decide games?</h2><p class="sub">From games where each player's own throws were recorded (${int(sh.luckGames)} games).</p>
+      ${sh.luckGames ? `<div class="grid" style="gap:10px">
+        <div class="card w12 kpi" style="background:var(--card2)"><span>Winner threw best</span><b class="num">${pct(sh.luckDecided)}</b><em>of games, the winner had the luckiest throws at the table. Near 100% = luck decides; near a fair share = skill matters.</em></div>
+        <div class="card kpi" style="background:var(--card2)"><span>Players' luck when they won</span><b class="num">${fmtZ(sh.winLuck)}</b></div>
+        <div class="card kpi" style="background:var(--card2)"><span>…and when they lost</span><b class="num">${fmtZ(sh.lossLuck)}</b></div></div>` : '<div class="empty">Shows once games from the new app version come in.</div>'}
+      <h2 style="margin-top:16px">How lucky was each game?</h2><p class="sub">All throws in a game vs the odds.</p>
+      <div class="bars">${sh.luckBands.map((b) => { const tot = sh.luckBands.reduce((a, x) => a + x.n, 0) || 1; return `<div class="brow"><span>${cap(b.label)}</span><div class="track"><div class="fill" style="width:${(b.n / tot) * 100}%"></div></div><span class="num r">${int(b.n)}</span></div>`; }).join('')}</div></div>
+  </div>`;
+}
+const fmtZ = (z) => (z == null ? '–' : (z >= 0 ? '+' : '−') + Math.abs(z).toFixed(2));
+
+async function exportAll() {
+  const rows = []; let skip = 0, total = 1;
+  try {
+    while (skip < total) { const r = await api(`games?days=3650&skip=${skip}&lim=5000`); rows.push(...r.rows); total = r.total; skip += 5000; if (!r.rows.length) break; }
+  } catch (e) { alert(e.message); return; }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(rows)], { type: 'application/json' }));
+  a.download = `ishto-games-${new Date().toISOString().slice(0, 10)}.json`; a.click();
+}
+
+S.key ? api('ping').then(shell).catch(() => {}) : drawGate();
 </script>
 </body>
 </html>
