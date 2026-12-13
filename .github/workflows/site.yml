@@ -1,0 +1,85 @@
+name: Deploy the game
+
+# Publishes the game on Cloudflare (https://ishto.keval-dhol08.workers.dev, the `ishto` Worker in web/) on every
+# push to main (D-020). GitHub Pages then only serves a redirect, so old links and the Play listing's privacy URL
+# keep working. No build step for the game itself: web/build.js copies the files as they are.
+# Needs the repository secrets CLOUDFLARE_API_TOKEN ("Workers Scripts: Edit") and CLOUDFLARE_ACCOUNT_ID,
+# the same ones the ops deploy uses. Settings → Pages → Source stays "GitHub Actions".
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site
+  cancel-in-progress: false
+
+jobs:
+  cloudflare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test
+      - name: Check the secrets are set
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then echo "::error::Add the CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID repository secrets."; exit 1; fi
+      - name: Build and deploy the Worker
+        working-directory: web
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npm install --no-audit --no-fund
+          npx tsc --noEmit
+          node build.js
+          npx wrangler deploy
+      - name: Check the game is served
+        run: |
+          for i in 1 2 3 4 5 6; do
+            if curl -fsS https://ishto.keval-dhol08.workers.dev/health && curl -fsS https://ishto.keval-dhol08.workers.dev/ | grep -q '<title>'; then exit 0; fi
+            sleep 10
+          done
+          echo "::error::The game did not answer at https://ishto.keval-dhol08.workers.dev"; exit 1
+
+  # Only after Cloudflare is up: GitHub Pages turns into a redirect to it.
+  pages-build:
+    needs: cloudflare
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Redirect pages
+        run: |
+          mkdir -p _site
+          for f in index.html privacy.html terms.html 404.html; do cp web/pages-redirect/index.html "_site/$f"; done
+          touch _site/.nojekyll
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  pages:
+    needs: pages-build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

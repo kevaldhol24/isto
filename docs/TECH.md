@@ -27,7 +27,7 @@ Plain JavaScript (ES modules), **no dependencies, no build step** for the game (
 | `game/styles.css` | All styling. Mobile portrait first; wide screens get board left, tray right. |
 | `src/tuning.js` | Every retunable number + `applyTuning(json)` / `exportTuning()`. |
 | `tuning.json` | Live tuning the game fetches at start-up (see "Retuning after launch"). |
-| `manifest.webmanifest`, `game/icon.svg`, `.nojekyll` | Installable web app bits; `.nojekyll` makes Pages serve files as-is. |
+| `manifest.webmanifest`, `game/icon.svg`, `.nojekyll` | Installable web app bits. |
 | `game/native.js` | Android app glue (back button, platform). No-op in browsers. |
 | `game/fonts/` | Self-hosted Yatra One + Hind Vadodara (OFL), used by web and app. |
 | `game/icons/` | PWA / touch icons (rendered by `app/brand/make-icons.cjs`). |
@@ -44,8 +44,9 @@ python3 -m http.server 8000   # then open http://localhost:8000/
 ```
 Debug handle in the console: `__ishto` (current game, setup, settings).
 
-## Deploy (GitHub Pages)
-Pages serves the repo root of `main`. Merge to `main` and the game is live at `https://kevaldhol24.github.io/isto/`. No build. `.nojekyll` stops Jekyll from hiding files.
+## Deploy (Cloudflare)
+The game is served by the `ishto` Cloudflare Worker (`web/`, D-020) at `https://ishto.keval-dhol08.workers.dev`. Merge to `main` and `.github/workflows/site.yml` runs the tests, copies the game into `web/public` (`web/build.js`, no bundling) and deploys it as the Worker's static assets. GitHub Pages then only serves a redirect (`web/pages-redirect/index.html`, also as `privacy.html` and `terms.html`) so old links keep working.
+Locally: `cd web && npm install && npm run dev` (http://localhost:8788), or plain `python3 -m http.server 8000` at the repo root as before.
 
 ## Retuning after launch
 The game loads `tuning.json` at start-up and merges it over the defaults in `src/tuning.js` (`applyTuning`). You can change the bot weights, personalities, skill curve, difficulty presets, adaptive targets, pacing, default rules or the calibration table **without touching code**: edit `tuning.json`, push to `main`, and players get it on their next visit. Keys you leave out keep their defaults; malformed weights are ignored.

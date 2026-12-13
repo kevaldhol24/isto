@@ -2,7 +2,7 @@
 
 **Ishto** is a digital version of the Gujarati folk board game Ishto (Chowka Bara / Ashta Chamma), by KDIT Labs (Keval Dhol). 2 to 4 players race four pawns round a 5x5 board, moving by throws of four cowrie shells. Public-domain game: use original art and names.
 
-**Current focus:** the polished web game (G1) is in Keval's hands for feedback; the bot must stay challenging without always winning or always losing. Deployed with GitHub Pages from `main` (no build).
+**Current focus:** the polished web game (G1) is in Keval's hands for feedback; the bot must stay challenging without always winning or always losing. Deployed to Cloudflare from `main` (the `ishto` Worker in `web/` serves the files as-is, no build; D-020).
 
 ## Read before doing anything
 1. `docs/ROADMAP.md`: current status and what's next. Update it as you work.
@@ -20,7 +20,7 @@
 - **Log every session in `docs/DEVLOG.md`** (newest on top, template there), in the same commit as the work. Include Keval's feedback.
 - Work on a branch and open a PR. Small, descriptive commits. Keep `npm test` green.
 - Any change to rules, features, weights or bots: re-run `node sim/calibrate.js` and update the numbers in `docs/BOT.md`. Quote numbers from runs, with game counts.
-- No dependencies and no build step unless there's a strong reason (the engine must drop into any client; Pages serves the repo as-is).
+- No dependencies and no build step unless there's a strong reason (the engine must drop into any client; the Worker serves the files as-is).
 - Retunable numbers go in `src/tuning.js` (and `tuning.json`), not as constants in code.
 - Visual changes: check phone portrait (360–390 wide) and desktop with headless Chromium screenshots before handing over.
 - Cloud sessions can only download from GitHub, npm and PyPI. They can't build Android locally or download CI artifacts: check app changes through the Android CI run logs.

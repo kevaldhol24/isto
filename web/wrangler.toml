@@ -1,0 +1,12 @@
+# Ishto: the game itself on Cloudflare (D-020), replacing GitHub Pages.
+# Static files come from web/public (made by `node build.js` from the repo root; never edit public/ by hand).
+# Deployed by .github/workflows/site.yml on every push to main.
+name = "ishto"
+main = "src/index.ts"
+compatibility_date = "2025-09-01"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+# The Worker only runs for its own paths; every other request is a plain static file.
+run_worker_first = ["/health"]
